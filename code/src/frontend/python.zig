@@ -23,6 +23,7 @@ pub const SubscriberTypes = union(enum) {
     tuple,
     callable,
     instance: ClassId,
+    lds_ptr,
 };
 
 pub const StmtKind = enum {
@@ -618,6 +619,13 @@ pub fn parseTypeAnnotation(
                     .args = args,
                 } };
             },
+            .lds_ptr => {
+                // recursively get type
+                const elem_type = try parseTypeAnnotation(slice_obj, irBuilder, alloc);
+                return .{ .lds_ptr = .{
+                    .element = try elem_type.toOwnedPointer(alloc),
+                } };
+            },
         }
     } else if (std.mem.eql(u8, kind, "Constant")) {
         const value_obj = c.PyObject_GetAttrString(annotation, "value");
@@ -660,6 +668,7 @@ pub fn getSubscriberType(annotation: *PyObject, irBuilder: *IrBuilder) !Subscrib
     if (std.mem.eql(u8, name, "array")) return .array;
     if (std.mem.eql(u8, name, "tuple")) return .tuple;
     if (std.mem.eql(u8, name, "Callable")) return .callable;
+    if (std.mem.eql(u8, name, "lds_ptr")) return .lds_ptr;
     if (irBuilder.findClass(name)) |class| {
         return .{ .instance = class.id };
     }

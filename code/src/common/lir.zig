@@ -107,10 +107,14 @@ pub const Instruction = union(enum) {
         src: TypedOperand,
     },
     // gpu: wait count
-    waitcnt: struct {
+    waitcnt: union(enum) {
         // vector memory count
         vmcnt: u6,
+        // scalar memory count
+        lgkmcnt: u6,
     },
+    // barrier
+    s_barrier,
     unkown,
 
     pub fn printFn(self: @This()) !void {
@@ -368,6 +372,8 @@ pub const Instruction = union(enum) {
             .branch => null,
             .jump => null,
             .cast => |*c| .{ .top = &c.dst },
+            .waitcnt => null,
+            .s_barrier => null,
             else => |e| {
                 std.debug.print("getDefines does not handle {s}\n", .{@tagName(e)});
                 unreachable;
@@ -474,6 +480,8 @@ pub const Instruction = union(enum) {
             .cast => |*c| {
                 try res.append(alloc, .{ .top = &c.src });
             },
+            .waitcnt => {},
+            .s_barrier => {},
             else => |e| {
                 std.debug.print("getUses doesn't handle {s}\n", .{@tagName(e)});
                 return error.NotImpl;
@@ -634,6 +642,13 @@ pub const Instruction = union(enum) {
                 .op = uo.op,
                 .src = try uo.src.clone(alloc),
             } },
+            .waitcnt => |wc| blk: {
+                switch (wc) {
+                    .vmcnt => |count| break :blk .{ .waitcnt = .{ .vmcnt = count } },
+                    .lgkmcnt => |count| break :blk .{ .waitcnt = .{ .lgkmcnt = count } },
+                }
+            },
+            .s_barrier => .s_barrier,
             else => |e| {
                 std.debug.print("cant handle {s}\n", .{@tagName(e)});
                 return error.NotImpl;

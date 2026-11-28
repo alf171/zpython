@@ -22,11 +22,12 @@ fn registerRange(comptime reg_type: RegisterType, comptime first_id: u8, comptim
 // s5 group id y
 // s6 group id z
 // ...
-const sgpr_allocatable_regs = registerRange(.sgpr, 8, 13);
-// v0 contains workgroup info
-const vgpr_allocatable_regs = registerRange(.vgpr, 1, 30);
-// scratch regs
-const sgpr_scratch_regs = registerRange(.sgpr, 21, 1);
-const vgpr_scratch_regs = registerRange(.vgpr, 31, 2);
+const sgpr_allocatable_regs = registerRange(.sgpr, 8, 15);
+// v0 contains workgroup info (v1-v63)
+const vgpr_allocatable_regs = registerRange(.vgpr, 1, 63);
+// s23-s38 are scratch
+const sgpr_scratch_regs = registerRange(.sgpr, 23, 16);
+// v64, v65 are scratch
+const vgpr_scratch_regs = registerRange(.vgpr, 64, 2);
 
 pub const Rdna3Abi = GpuAbi.init(&sgpr_allocatable_regs, &vgpr_allocatable_regs, &sgpr_scratch_regs, &vgpr_scratch_regs);

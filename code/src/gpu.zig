@@ -144,6 +144,7 @@ export fn gpu_launch(
     arg_count: u64,
     workitems: [*]const u64,
     kernel_name_slots: [*]const i64,
+    workgroup_items: ?[*]const u64,
 ) callconv(.c) void {
     // TEMP: hack since tuples dont map 1 to 1 with strings (namely always 8 bytes)
     var symbol_name: [256]u8 = @splat(0);
@@ -186,13 +187,20 @@ export fn gpu_launch(
     check(hsa.hsa_agent_get_info(runtime.agent, hsa.HSA_AGENT_INFO_WORKGROUP_MAX_DIM, &max_workgroup_dims), "hsa_agent_get_info(WORKGROUP_MAX_DIM)");
     const grid: [3]u32 = .{ dims.x, dims.y, dims.z };
     var group: [3]u16 = undefined;
-    var budget: u32 = 256;
+    var budget: u32 = if (workgroup_items != null) max_workgroup_size else 256;
     var axis: u64 = 0;
     while (axis < 3) : (axis += 1) {
-        var size: u16 = @intCast(if (grid[axis] < budget) grid[axis] else budget);
-        while (grid[axis] % size != 0) size -= 1;
-        group[axis] = size;
-        budget /= size;
+        if (workgroup_items) |wi| {
+            const size: u32 = @truncate(wi[axis]);
+            group[axis] = @intCast(size);
+            budget /= size;
+        } else {
+            // (1,1,1)
+            var size: u16 = @intCast(if (grid[axis] < budget) grid[axis] else budget);
+            while (grid[axis] % size != 0) size -= 1;
+            group[axis] = size;
+            budget /= size;
+        }
     }
 
     var name: [64]u8 = @splat(0);
@@ -203,6 +211,10 @@ export fn gpu_launch(
 
     var kernel_object: u64 = 0;
     check(hsa.hsa_executable_symbol_get_info(kernel_symbol, hsa.HSA_EXECUTABLE_SYMBOL_INFO_KERNEL_OBJECT, &kernel_object), "hsa_executable_symbol_get_info");
+
+    // lds size
+    var group_segment_size: u32 = 0;
+    check(hsa.hsa_executable_symbol_get_info(kernel_symbol, hsa.HSA_EXECUTABLE_SYMBOL_INFO_KERNEL_GROUP_SEGMENT_SIZE, &group_segment_size), "hsa_executable_get_group_segement_size");
 
     // fprintf(stderr, "Loaded kernel.kd: kernel object=0x%lx\n", kernel_object);
 
@@ -268,7 +280,7 @@ export fn gpu_launch(
     packet.grid_size_z = dims.z;
 
     packet.private_segment_size = 0;
-    packet.group_segment_size = 0;
+    packet.group_segment_size = group_segment_size;
 
     packet.kernel_object = kernel_object;
     packet.kernarg_address = kernel_args.ptr;

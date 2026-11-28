@@ -126,7 +126,7 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                     instruction.deinit(alloc);
                 },
                 .subscript_store => |ss| {
-                    if (ss.target.type != .array) {
+                    if (ss.target.type != .array and ss.target.type != .lds_ptr) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
@@ -134,7 +134,7 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                     instruction.deinit(alloc);
                 },
                 .subscript => |s| {
-                    if (s.src.type != .array) {
+                    if (s.src.type != .array and s.src.type != .lds_ptr) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
@@ -165,17 +165,17 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                             .rhs = element_size,
                         } } });
                     }
-                    // offset = scaled + 8
-                    const eight: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+                    // `offset = scaled + 8` or 0 for shared memory
+                    const header: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                        .dst = eight,
-                        .src = .{ .constant = .{ .i64 = 8 } },
+                        .dst = header,
+                        .src = .{ .constant = .{ .i64 = if (s.src.type == .array) 8 else 0 } },
                     } } });
                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                         .dst = offset,
                         .op = .{ .bop = .add },
                         .lhs = scaled,
-                        .rhs = eight,
+                        .rhs = header,
                     } } });
                     try new_instructions.append(alloc, .{ .lir = .{
                         .load_offset = .{
@@ -278,17 +278,17 @@ fn rewriteAllocStore(
             .rhs = element_size,
         } } });
     }
-    // offset = scaled + 8
-    const eight: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+    // `offset = scaled + 8` or 0 for shared memory
+    const header: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-        .dst = eight,
-        .src = .{ .constant = .{ .i64 = 8 } },
+        .dst = header,
+        .src = .{ .constant = .{ .i64 = if (ss.target.type == .array) 8 else 0 } },
     } } });
     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
         .dst = offset,
         .op = .{ .bop = .add },
         .lhs = scaled,
-        .rhs = eight,
+        .rhs = header,
     } } });
 
     const src: TypedOperand = switch (ss.src) {

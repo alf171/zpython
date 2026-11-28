@@ -21,7 +21,7 @@ pub const Node = struct {
     /// utilize to select which temp to spill
     spill_cost: u32 = 0,
     /// encode which colors aren't allowed. ultimately, we should have a precoloring stage to avoid this hack
-    forbidden_colors: u32 = 0,
+    forbidden_colors: u64 = 0,
 
     pub fn init(val: Operand, reg_class: RegisterClass, allocator: Allocator) Node {
         return .{

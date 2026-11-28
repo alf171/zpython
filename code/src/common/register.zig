@@ -20,14 +20,19 @@ pub const RegisterType = enum {
     }
 };
 
+pub const RegisterMask = u64;
+
 pub const RegisterFile = struct {
     count: u16,
     type: RegisterType,
-    forbidden_mask: u32,
+    forbidden_mask: RegisterMask,
 
     /// how many colors are available to this node
-    pub fn legalCount(self: @This(), forbidden_colors: u32) u16 {
-        const mask = (@as(u32, 1) << @intCast(self.count)) - 1;
+    pub fn legalCount(self: @This(), forbidden_colors: RegisterMask) u16 {
+        // b00...1111
+        const shift: u6 = @intCast(64 - self.count);
+        const all_ones: RegisterMask = std.math.maxInt(RegisterMask);
+        const mask = all_ones >> shift;
         return self.count - @popCount(mask & forbidden_colors);
     }
 };

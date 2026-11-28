@@ -150,6 +150,9 @@ fn rewriteUses(instruction: *Instruction, copyMap: *HashMap(Operand, ValueRef)) 
         .global_idx => |*gi| {
             gi.axis = try resolve(gi.axis, copyMap);
         },
+        .local_idx => |*li| {
+            li.axis = try resolve(li.axis, copyMap);
+        },
         else => {},
     }
 }

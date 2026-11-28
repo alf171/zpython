@@ -182,12 +182,22 @@ pub const Instruction = union(enum) {
         kernel: []const u8,
         args: []TypedOperand,
         work_items: TypedOperand,
+        workgroup_size: ?TypedOperand,
     },
     /// gpu method
     global_idx: struct {
         dst: TypedOperand,
         // x=0, y=1, z=2
         axis: ValueRef,
+    },
+    local_idx: struct {
+        dst: TypedOperand,
+        // x=0, y=1, z=2
+        axis: ValueRef,
+    },
+    workgroup_alloc: struct {
+        dst: TypedOperand,
+        byte_count: usize,
     },
     instrinsic_call: struct {
         op: Intrinsic,
@@ -264,6 +274,10 @@ pub const Instruction = union(enum) {
                 }
                 alloc.free(gl.args);
                 gl.work_items.deinit(alloc);
+                if (gl.workgroup_size) |ws| ws.deinit(alloc);
+            },
+            .workgroup_alloc => |wa| {
+                wa.dst.deinit(alloc);
             },
             .class_init => |ci| {
                 for (ci.args) |arg| {
@@ -496,6 +510,7 @@ pub const Instruction = union(enum) {
                     else => {},
                 }
             },
+            .workgroup_alloc => {},
             .hash => |*h| {
                 if (h.src.operand.equal(old)) h.src.operand = new;
             },
@@ -538,6 +553,11 @@ pub const Instruction = union(enum) {
                     gi.dst.operand = new;
                 }
             },
+            .workgroup_alloc => |*wa| {
+                if (wa.dst.operand.equal(old)) {
+                    wa.dst.operand = new;
+                }
+            },
             .hash => |*h| {
                 if (h.dst.operand.equal(old)) h.dst.operand = new;
             },
@@ -573,7 +593,9 @@ pub const Instruction = union(enum) {
             .hash => |*h| .{ .top = &h.dst },
             .function_param => |*fp| .{ .top = &fp.dst },
             .global_idx => |*gi| .{ .top = &gi.dst },
+            .local_idx => |*li| .{ .top = &li.dst },
             .gpu_launch => null,
+            .workgroup_alloc => |*wa| .{ .top = &wa.dst },
             .field_store => null,
             .field_load => |*fl| .{ .top = &fl.dst },
             .class_init => |*ci| .{ .top = &ci.dst },
@@ -669,12 +691,24 @@ pub const Instruction = union(enum) {
                     else => {},
                 }
             },
+            .local_idx => |*li| {
+                switch (li.axis) {
+                    .top => |*top| {
+                        try res.append(alloc, .{ .top = top });
+                    },
+                    else => {},
+                }
+            },
             .gpu_launch => |*gl| {
                 for (gl.args) |*arg| {
                     try res.append(alloc, .{ .top = arg });
                 }
                 try res.append(alloc, .{ .top = &gl.work_items });
+                if (gl.workgroup_size) |*ws| {
+                    try res.append(alloc, .{ .top = ws });
+                }
             },
+            .workgroup_alloc => {},
             .field_store => |*fs| {
                 try res.append(alloc, .{ .top = &fs.instance });
                 try res.append(alloc, .{ .top = &fs.src });
@@ -786,8 +820,13 @@ pub const Instruction = union(enum) {
                     .kernel = try alloc.dupe(u8, gl.kernel),
                     .args = args,
                     .work_items = try gl.work_items.clone(alloc),
+                    .workgroup_size = if (gl.workgroup_size) |ws| try ws.clone(alloc) else null,
                 } };
             },
+            .workgroup_alloc => |wa| .{ .workgroup_alloc = .{
+                .dst = try wa.dst.clone(alloc),
+                .byte_count = wa.byte_count,
+            } },
             .global_idx => |gi| .{ .global_idx = .{
                 .dst = try gi.dst.clone(alloc),
                 .axis = try gi.axis.clone(alloc),

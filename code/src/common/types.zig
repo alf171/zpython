@@ -79,6 +79,9 @@ pub const TypeInfo = union(enum) {
     array: struct {
         element: *const TypeInfo,
     },
+    lds_ptr: struct {
+        element: *const TypeInfo,
+    },
     tuple: struct {
         elements: []const TypeInfo,
     },
@@ -109,6 +112,10 @@ pub const TypeInfo = union(enum) {
             .array => |array| {
                 array.element.*.deinit(alloc);
                 alloc.destroy(@constCast(array.element));
+            },
+            .lds_ptr => |lds_ptr| {
+                lds_ptr.element.*.deinit(alloc);
+                alloc.destroy(@constCast(lds_ptr.element));
             },
             .tuple => |tuple| {
                 for (tuple.elements) |elem| {
@@ -169,6 +176,11 @@ pub const TypeInfo = union(enum) {
             .array => |a| {
                 return .{ .array = .{
                     .element = try (try a.element.*.clone(alloc)).toOwnedPointer(alloc),
+                } };
+            },
+            .lds_ptr => |lp| {
+                return .{ .lds_ptr = .{
+                    .element = try (try lp.element.*.clone(alloc)).toOwnedPointer(alloc),
                 } };
             },
             .callable => |c| {
@@ -232,7 +244,7 @@ pub const TypeInfo = union(enum) {
     pub fn sizeOfType(self: @This()) !usize {
         return switch (self) {
             // instances and callables are pointers
-            .i64, .array, .tuple, .ptr, .f64, .instance, .callable => 8,
+            .i64, .array, .lds_ptr, .tuple, .ptr, .f64, .instance, .callable => 8,
             // use double for now
             .@"enum" => 8,
             .i32, .f32 => 4,
@@ -257,6 +269,7 @@ pub const TypeInfo = union(enum) {
     pub fn getElementType(typeInfo: TypeInfo) TypeInfo {
         return switch (typeInfo) {
             .array => |array_type| array_type.element.*,
+            .lds_ptr => |lds| lds.element.*,
             .iterable => |it_type| it_type.element.*,
             .lazy => |lazy| getElementType(lazy.value.*),
             else => |e| {

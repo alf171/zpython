@@ -60,7 +60,7 @@ fn rewriteFunction(
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {
                 .gpu_launch => |gl| {
-                    // emit: gpu_launch(arg_slots, arg_count, work_items, kernel_name)
+                    // emit: gpu_launch(arg_slots, arg_count, work_items, kernel_name, workgroup_size)
                     var new_args: ArrayList(TypedOperand) = .empty;
                     errdefer {
                         for (new_args.items) |*arg| {
@@ -271,6 +271,20 @@ fn rewriteFunction(
                         .type = .{ .tuple = .{ .elements = kernel_type } },
                     };
                     try new_args.append(alloc, kernel_name);
+                    if (gl.workgroup_size) |ws| {
+                        try new_args.append(alloc, try ws.clone(alloc));
+                    } else {
+                        // infer (1,1,1)
+                        const ws: TypedOperand = .{
+                            .operand = function.nextTemp(),
+                            .type = .ptr,
+                        };
+                        try new_instructions.append(alloc, .{ .lir = .{ .move = .{
+                            .dst = ws,
+                            .src = .{ .constant = .none },
+                        } } });
+                        try new_args.append(alloc, try ws.clone(alloc));
+                    }
                     try new_instructions.append(alloc, .{
                         .tuple_literal = .{
                             .dst = try kernel_name.clone(alloc),

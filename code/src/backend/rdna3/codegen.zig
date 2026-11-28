@@ -59,8 +59,6 @@ pub fn emitKernel(
                         },
                         else => return error.NotImpl,
                     }
-                    // load is async so place a barrier
-                    try out.appendSlice(alloc, "\ts_waitcnt lgkmcnt(0)\n");
                 },
                 .global_idx => |gi| {
                     const dst = try abi.regFor(gi.dst.operand);
@@ -74,6 +72,7 @@ pub fn emitKernel(
                             // if (dst.count == 2)
                             //     try out.print(alloc, "\tv_mov_b32_e32 v{d}, 0\n", .{dst.base + 1});
                             try out.print(alloc, "\ts_load_b32 s{d}, s[0:1], {d}\n", .{ scratch.base, offset });
+                            // TODO: lower the dispatch load before hand to remove the wait
                             try out.appendSlice(alloc, "\ts_waitcnt lgkmcnt(0)\n");
                             // scratch = workgroup_size[axis]
                             try out.print(alloc, "\ts_bfe_u32 s{d}, s{d}, {d}\n", .{ scratch.base, scratch.base, field });
@@ -95,7 +94,13 @@ pub fn emitKernel(
                         },
                     }
                 },
-                .workground_alloc => |wa| {
+                .local_idx => |li| {
+                    const dst = try abi.regFor(li.dst.operand);
+                    const axis = try li.axis.constant.valueAsIntImm();
+                    try out.print(alloc, "\tv_bfe_u32 v{d}, v0, {d}, 10\n", .{ dst.base, axis * 10 });
+                    std.debug.assert(dst.count == 1);
+                },
+                .workgroup_alloc => |wa| {
                     const dst = try abi.regFor(wa.dst.operand);
                     try out.print(alloc, "\tv_mov_b32_e32 v{d}, {d}\n", .{ dst.base, lds_bytes });
                     if (dst.count == 2) {
@@ -289,14 +294,16 @@ pub fn emitKernel(
                             .top => |top| try abi.regFor(top.operand),
                         };
                         const src = try abi.regFor(so.src.operand);
+                        // emit ds_* variant
                         if (so.dst.type == .lds_ptr) {
-                            // emit ds_* variant
-                            std.debug.assert(so.src.type == .i64);
                             // addr = base + offset
                             const addr = try abi.scratchReg(0, 1, .vgpr);
                             try out.print(alloc, "\tv_add_u32 v{d}, v{d}, v{d}\n", .{ addr.base, base.base, offset.base });
-                            try out.print(alloc, "\tds_store_b64 v{d}, v[{d}:{d}]\n", .{ addr.base, src.base, src.base + 1 });
-                            try out.appendSlice(alloc, "\ts_waitcnt lgkmcnt(0)\n");
+                            switch (so.src.type) {
+                                .i64, .f64 => try out.print(alloc, "\tds_store_b64 v{d}, v[{d}:{d}]\n", .{ addr.base, src.base, src.base + 1 }),
+                                .i32, .f32 => try out.print(alloc, "\tds_store_b32 v{d}, v{d}\n", .{ addr.base, src.base }),
+                                else => unreachable,
+                            }
                             continue;
                         }
 
@@ -407,12 +414,14 @@ pub fn emitKernel(
                         const src = try abi.regFor(lo.src.operand);
                         if (lo.src.type == .lds_ptr) {
                             // emit ds_* variant
-                            std.debug.assert(lo.dst.type == .i64);
                             const addr = try abi.scratchReg(0, 1, .vgpr);
                             // addr = base + index
                             try out.print(alloc, "\tv_add_u32 v{d}, v{d}, v{d}\n", .{ addr.base, src.base, offset.base });
-                            try out.print(alloc, "\tds_load_b64 v[{d}:{d}], v{d}\n", .{ dst.base, dst.base + 1, addr.base });
-                            try out.appendSlice(alloc, "\ts_waitcnt lgkmcnt(0)\n");
+                            switch (lo.dst.type) {
+                                .i64, .f64 => try out.print(alloc, "\tds_load_b64 v[{d}:{d}], v{d}\n", .{ dst.base, dst.base + 1, addr.base }),
+                                .i32, .f32 => try out.print(alloc, "\tds_load_b32 v{d}, v{d}\n", .{ dst.base, addr.base }),
+                                else => unreachable,
+                            }
                             continue;
                         }
                         std.debug.assert(dst.reg_type == .vgpr);
@@ -454,7 +463,6 @@ pub fn emitKernel(
                                             src.base,
                                             src.base + 1,
                                         });
-                                        try out.appendSlice(alloc, "\ts_waitcnt vmcnt(0)\n");
                                     },
                                     .i32, .f32 => {
                                         std.debug.assert(dst.count == 1);
@@ -465,7 +473,6 @@ pub fn emitKernel(
                                             src.base,
                                             src.base + 1,
                                         });
-                                        try out.appendSlice(alloc, "\ts_waitcnt vmcnt(0)\n");
                                     },
                                     .bool => {
                                         std.debug.assert(dst.count == 1);
@@ -476,7 +483,6 @@ pub fn emitKernel(
                                             src.base,
                                             src.base + 1,
                                         });
-                                        try out.appendSlice(alloc, "\ts_waitcnt vmcnt(0)\n");
                                     },
                                     else => |e| {
                                         std.debug.print("cant handle {s}\n", .{@tagName(e)});
@@ -487,8 +493,12 @@ pub fn emitKernel(
                             else => unreachable,
                         }
                     },
-                    .waitcnt => |w| {
-                        try out.print(alloc, "\ts_waitcnt vmcnt({d})\n", .{w.vmcnt});
+                    .waitcnt => |w| switch (w) {
+                        .vmcnt => |count| try out.print(alloc, "\ts_waitcnt vmcnt({d})\n", .{count}),
+                        .lgkmcnt => |count| try out.print(alloc, "\ts_waitcnt lgkmcnt({d})\n", .{count}),
+                    },
+                    .s_barrier => {
+                        try out.appendSlice(alloc, "\ts_barrier\n");
                     },
                     .jump => |j| {
                         try out.print(alloc, "\ts_branch {s}_L{d}\n", .{ function.label, j.target });

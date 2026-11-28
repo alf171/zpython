@@ -9,6 +9,7 @@ const RegisterFile = @import("common").register.RegisterFile;
 const Operand = @import("common").alloc.Operand;
 const RegisterClass = @import("common").register.RegisterClass;
 const RegisterType = @import("common").register.RegisterType;
+const RegisterMask = @import("common").register.RegisterMask;
 
 pub fn Set(comptime K: type) type {
     return std.AutoHashMap(K, void);
@@ -268,7 +269,7 @@ fn scanForRegister(node: *const graph.Node, coloring: *ColoredGraph, k: u16) !?u
         if (end > k) continue;
 
         for (scan_reg..end) |reg| {
-            const mask = @as(u32, 1) << @intCast(reg);
+            const mask = @as(RegisterMask, 1) << @intCast(reg);
             if (node.forbidden_colors & mask != 0) {
                 continue :scan;
             }

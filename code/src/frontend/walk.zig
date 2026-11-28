@@ -50,7 +50,7 @@ const PyObject = c.PyObject;
 
 const ExprKind = enum { BinOp, UnaryOp, Compare, Constant, Name, Call, List, Tuple, Subscript, IfExp, Attribute, BoolOp, FString, Lambda, Dict, Unknown };
 
-const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, OpenAt, Read, Close, Cast };
+const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, OpenAt, Read, Close, Cast };
 
 const BoolOp = enum { And, Or };
 
@@ -287,14 +287,14 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
             defer container.deinit(alloc);
 
             switch (container.type) {
-                .array => |array| {
-                    const element_type = array.element.*;
+                .array, .lds_ptr => {
+                    const element_type = container.type.getElementType();
                     if (!element_type.equal(rhs_value.type)) {
                         const expected = try element_type.toDisplayName(&ir_builder.program, alloc);
                         defer alloc.free(expected);
                         const actual = try rhs_value.type.toDisplayName(&ir_builder.program, alloc);
                         defer alloc.free(actual);
-                        diagnostics.report(lhs, ir_builder.current_file, "cannot assign {s} to array element of type {s}", .{ actual, expected });
+                        diagnostics.report(lhs, ir_builder.current_file, "cannot assign {s} to element of type {s}", .{ actual, expected });
                         return error.DiagnosticReported;
                     }
                     try ir_builder.emit(.{ .subscript_store = .{
@@ -688,8 +688,8 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             const index = try walkExpr(slice, ir_builder, null, alloc);
 
             switch (value.type) {
-                .array => |array| {
-                    const elem_type = array.element.*;
+                .array, .lds_ptr => {
+                    const elem_type = value.type.getElementType();
 
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
@@ -1795,9 +1795,9 @@ fn walkNamedCall(
                 } } }, alloc);
                 return try dst.clone(alloc);
             },
-            .GlobalIdx => {
+            .GlobalIdx, .LocalIdx => |f| {
                 if (c.PyList_Size(args) != 1) {
-                    std.debug.print("global idx doesn't have exactly 1 arg\n", .{});
+                    std.debug.print("must have exactly 1 arg\n", .{});
                     return error.InvalidGlobalIdx;
                 }
                 const arg_obj = c.PyList_GetItem(args, 0);
@@ -1808,10 +1808,21 @@ fn walkNamedCall(
                     .type = .i32,
                 };
 
-                try ir_builder.emit(.{ .global_idx = .{
-                    .dst = dst,
-                    .axis = .{ .top = arg },
-                } }, alloc);
+                switch (f) {
+                    .GlobalIdx => {
+                        try ir_builder.emit(.{ .global_idx = .{
+                            .dst = dst,
+                            .axis = .{ .top = arg },
+                        } }, alloc);
+                    },
+                    .LocalIdx => {
+                        try ir_builder.emit(.{ .local_idx = .{
+                            .dst = dst,
+                            .axis = .{ .top = arg },
+                        } }, alloc);
+                    },
+                    else => unreachable,
+                }
 
                 return try dst.clone(alloc);
             },
@@ -1975,6 +1986,38 @@ fn walkNamedCall(
 
                 return try dst.clone(alloc);
             },
+            .WorkgroupAlloc => {
+                std.debug.assert(c.PyList_Size(args) == 1);
+                const arg = c.PyList_GetItem(args, 0);
+                std.debug.assert(arg != null);
+                const value = try walkExpr(arg, ir_builder, .i64, alloc);
+                defer value.deinit(alloc);
+
+                const t = expected_type orelse return error.TypeNotFound;
+                const dst: TypedOperand = .{
+                    .operand = ir_builder.nextTemp(),
+                    .type = try t.clone(alloc),
+                };
+                const literal = c.PyObject_GetAttrString(arg, "value");
+                std.debug.assert(literal != null);
+                const byte_count = c.PyLong_AsLong(literal.?);
+                try ir_builder.emit(.{ .workgroup_alloc = .{
+                    .dst = dst,
+                    .byte_count = @intCast(byte_count),
+                } }, alloc);
+
+                return try dst.clone(alloc);
+            },
+            .WorkgroupBarrier => {
+                std.debug.assert(c.PyList_Size(args) == 0);
+
+                try ir_builder.emit(.{ .lir = .{
+                    .waitcnt = .{ .lgkmcnt = 0 },
+                } }, alloc);
+                try ir_builder.emit(.{ .lir = .s_barrier }, alloc);
+
+                return .{ .operand = .unknown, .type = .none };
+            },
             .Cast => {
                 std.debug.assert(c.PyList_Size(args) == 2);
                 const arg0 = c.PyList_GetItem(args, 0);
@@ -2036,8 +2079,12 @@ fn walkNamedCall(
             ir_builder.findFunction(name_slice);
 
     if (direct_callee) |function| {
-        const expected_count = function.params.len + @intFromBool(function.kind == .gpu_kernel);
-        if (c.PyList_Size(args) != expected_count) {
+        const count = c.PyList_Size(args);
+        if (function.kind != .gpu_kernel) {
+            if (count != function.params.len) {
+                return error.InvalidArgCount;
+            }
+        } else if (count != function.params.len + 1 and count != function.params.len + 2) {
             return error.InvalidArgCount;
         }
     }
@@ -2049,7 +2096,7 @@ fn walkNamedCall(
             init.params[i + 1].type
         else if (direct_callee) |function|
             // hack to protect against type inference on work_items
-            if (function.kind == .gpu_kernel and i == function.params.len)
+            if (function.kind == .gpu_kernel and i >= function.params.len)
                 null
             else
                 function.params[i].type
@@ -2220,8 +2267,8 @@ fn walkMethodCall(
             }
             if (ir_builder.findClassRecord(name)) |class| {
                 const method_info = class.findMethod(method_name) orelse {
-                    std.debug.print("cant find method {s}\n", .{method_name});
-                    return error.CantFindMethod;
+                    diagnostics.report(func, ir_builder.current_file, "cannot find method {s}", .{method_name});
+                    return error.DiagnosticReported;
                 };
                 if (!method_info.is_static) {
                     std.debug.print("{s} is not static\n", .{method_name});
@@ -2341,7 +2388,8 @@ fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, all
     const name = std.mem.span(raw_name);
 
     const class = ir_builder.findClass(name) orelse {
-        return error.CantFindClass;
+        diagnostics.report(func, ir_builder.current_file, "cannot find method '{s}'", .{name});
+        return error.DiagnosticReported;
     };
 
     const slice_obj = PyObject.GetAttrString(func, "slice");
@@ -2867,13 +2915,19 @@ fn emitResolvedCall(
     alloc: std.mem.Allocator,
 ) !TypedOperand {
     if (function.kind == .gpu_kernel) {
-        if (arguments.items.len != function.params.len + 1) {
+        const count = arguments.items.len;
+        const work_item_index = function.params.len;
+        if (count != work_item_index + 1 and count != work_item_index + 2) {
             return error.InvalidGpuLaunchArgs;
         }
-        const work_item_index = arguments.items.len - 1;
         const work_items = try arguments.items[work_item_index].clone(alloc);
-        arguments.items[work_item_index].deinit(alloc);
+        const workgroup_size = if (count == work_item_index + 2)
+            try arguments.items[work_item_index + 1].clone(alloc)
+        else
+            null;
+        for (arguments.items[work_item_index..]) |arg| arg.deinit(alloc);
         arguments.items.len = work_item_index;
+        // TODO: check tuple has 3 elements?
 
         const gpu_args = try arguments.toOwnedSlice(alloc);
         try ir_builder.emit(.{
@@ -2881,6 +2935,7 @@ fn emitResolvedCall(
                 .kernel = try alloc.dupe(u8, function.label),
                 .args = gpu_args,
                 .work_items = work_items,
+                .workgroup_size = workgroup_size,
             },
         }, alloc);
         return .{ .operand = .unknown, .type = .none };
@@ -3036,6 +3091,7 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
     if (std.mem.eql(u8, name, "f32")) return .F32;
     if (std.mem.eql(u8, name, "char")) return .Char;
     if (std.mem.eql(u8, name, "global_id")) return .GlobalIdx;
+    if (std.mem.eql(u8, name, "local_id")) return .LocalIdx;
     if (std.mem.eql(u8, name, "max")) return .Max;
     if (std.mem.eql(u8, name, "exp")) return .Exp;
     if (std.mem.eql(u8, name, "exp2")) return .Exp2;
@@ -3047,6 +3103,8 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
     if (std.mem.eql(u8, name, "type")) return .Type;
     if (std.mem.eql(u8, name, "hash")) return .Hash;
     if (std.mem.eql(u8, name, "array_empty")) return .ArrayEmpty;
+    if (std.mem.eql(u8, name, "lds_alloc")) return .WorkgroupAlloc;
+    if (std.mem.eql(u8, name, "workgroup_barrier")) return .WorkgroupBarrier;
     if (std.mem.eql(u8, name, "cast")) return .Cast;
     return null;
 }
