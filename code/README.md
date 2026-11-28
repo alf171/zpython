@@ -37,8 +37,6 @@ The goal of this project is to learn more about compilers from a lower level. Pr
 
 ### Compiler
 - [ ] [critical edge splitting](https://nickdesaulniers.github.io/blog/2023/01/27/critical-edge-splitting/)
-- [ ] rdna3 laziness expressed through type system
-  - [ ] loads to improve here :)
 - [ ] support arbitrary transformations like `map`
 - [ ] tuples elems not always being 8 bytes
 - [ ] strings as tuples (stack allocation!)
@@ -90,3 +88,10 @@ The goal of this project is to learn more about compilers from a lower level. Pr
   - 10-100M million param: lane follow maybe?
   - 1B small LLM
   - 10B strong local assistant
+
+### RDNA3
+- [ ] hoist global_idx (AI SLOP UNDER)
+  - load_offset already describes the address and destination. Add scalar-load emission for a scalar destination.
+  - bit_extract is the one new operation. Lower it to s_bfe_u32 or v_bfe_u32 based on the register class.
+  - binop and move already cover the rest. Add scalar mul emission. The mixed scalar/vector add is already supported, and the explicit high-half move preserves the existing zero extension. RDNA3 codegen (src/ backend/rdna3/codegen.zig:185)
+

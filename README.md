@@ -18,37 +18,44 @@ This is a project to learn more about the implementations of a compilers, linker
 - additional types like `i32`, `f32`
 - [WIP] type inference and compiler errors
 
-## Example from `src/runtime/{tensor,kernels,indexing}.py`
+## Example from `src/runtime/{data,kernels}.py`
 ```python
-class Tensor[T]:
-    def __init__(self, data: list[T], shape: tuple[i32, i32]) -> None:
-        self.data: list[T] = data
+class TensorData[T]:
+    def __init__(self, data: array[T], shape: tuple[i32, i32]) -> None:
+        self.data: array[T] = data
         self.rows: i32 = shape[0]
         self.cols: i32 = shape[1]
         self.row_stride: i32 = shape[1]
         self.col_stride: i32 = 1
         ...
 
-# GPUs don't have ABI semantics so we use inlining to allow for function calls on the GPU
-@inline
-def index_2d(row: i32, col: i32, row_stride: i32, col_stride: i32) -> i32:
-    return row * row_stride + col * col_stride;
+def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) -> None:
+    TILE: i32 = 8
+    col = global_id(0)
+    row = global_id(1)
+    lr = local_id(0)
+    lc = local_id(1)
+    slot = lc * TILE + lr
 
-@gpu
-# TODO: explain how `Tensor`s are copied to the GPU
-def matmul[U](out: Tensor[U], a: Tensor[U], b: Tensor[U]) -> None:
-    i = global_id(0)
-    k = global_id(1)
+    tile_a: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(elem))
+    tile_b: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(elem))
 
-    acc: U = 0
-    for j in range(a.cols):
-        a_i = index_2d(i, j, a.row_stride, a.col_stride)
-        b_i = index_2d(j, k, b.row_stride, b.col_stride) 
-        acc += a.data[a_i] * b.data[b_i]
+    acc: f32 = 0
+    k0: i32 = 0
+    # can this be expressed with a for loop over tile instead?
+    while k0 < a.cols:
+        tile_a[slot] = a.load(row, k0 + lr)
+        tile_b[slot] = b.load(k0 + lc, col)
+        workgroup_barrier()
+
+        for k in range(TILE):
+            acc += tile_a[lc * TILE + k] * tile_b[TILE * k + lr]
+
+        workgroup_barrier()
+        k0 += TILE
 
     # (i, k)
-    out_i = index_2d(i, k, out.row_stride, out.col_stride)
-    out.data[out_i] = acc
+    out.store(row, col, acc)
 ```
 
 ## mnist results
@@ -56,9 +63,26 @@ def matmul[U](out: Tensor[U], a: Tensor[U], b: Tensor[U]) -> None:
 - Hardware: AMD Radeon 780M (`gfx1103`), Ryzen 9 PRO 8945HS
 - Code: `tst/python/torch/mnist.py` and `src/runtime/ml/*`
 - Run: batch size 8, 60,000 images, 7,500 optimizer steps
-- Result: 17.86 s execution; about 93% accuracy on training batches
-- Profile [AI generated]: 157,502 launches, 12.31 s total kernel time—matmul 9.64 s (78%), including 7.26 s for (8, 64) outputs; fused subtract/multiply 1.81 s (15%); all others 0.86 s (7%)
-- WIP (in no order): WMMA, lds storage + tiling, for loop hoisting, fewer barriers (**not** load A, wait, load B wait)
+- Result (run `firecracker/232560`): 10.82 seconds, 93% accuracy on last training batch
+- Profile (run `firecracker/232560`): 142,502 launches, 4.02 s total kernel time—fused tiled matmul 1.67 s (42%), tiled matmul 0.43 s (11%), fused subtract/multiply 0.93 s (23%), fused regular matmul 0.23 s (6%), all others 0.77 s (19%)
+- WIP (in no order):
+  - [x] lds storage + tiling
+  - [x] for loop hoisting
+  - [x] fewer barriers (**not** load A, wait, load B wait)
+  - [x] re-benchmark
+  - [ ] presistent buffer pinning i.e. `hsa_amd_memory_lock` (2.75 s across 915,012 calls)
+  - [ ] queueing launches async (6.41 s across 142,503 waits)
+  - [ ] WMMA
+  - [ ] more fusing (matmul/add)
+
+```
+ 1024×1024 FP32      Median    Range over 10 runs
+----------------  ----------  --------------------
+ Regular           93.81 ms      93.38-97.08 ms
+----------------  ----------  --------------------
+ Tiled             67.20 ms      67.02-68.30 ms
+ Tiled + unrolled  62.87 ms      62.41-64.67 ms
+```
 
 ## Reading Materials
 - user scheduling lanuage

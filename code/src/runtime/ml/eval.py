@@ -3,6 +3,7 @@ from ml.data import TensorData
 from ml.ops import Ops
 from ml.schedule import schedule
 from ml.schedule import KernelPlan
+from ml.schedule import KernelKind
 
 def evaluate[T](node: Uop[T]) -> TensorData[T]:
     if len(node.buffers) > 0:
@@ -15,22 +16,33 @@ def evaluate[T](node: Uop[T]) -> TensorData[T]:
     return res
 
 def execute[T](plan: KernelPlan[T]) -> TensorData[T]:
-    node = plan.root
-    if node.op == Ops.SUB and len(plan.inputs) == 3:
-        rhs = node.src[1]
-        if rhs.op == Ops.MUL:
-            a = evaluate(cast(Uop[T], plan.inputs[0]))
-            b = evaluate(cast(Uop[T], plan.inputs[1]))
-            c = evaluate(cast(Uop[T], plan.inputs[2]))
-            return a.sub_mul(b, c)
-    if node.op == Ops.WHERE and len(plan.inputs) == 4:
-        condition = node.src[0]
-        if condition.op == Ops.GT:
+    if plan.kind == KernelKind.SUB_MUL:
+        a = evaluate(cast(Uop[T], plan.inputs[0]))
+        b = evaluate(cast(Uop[T], plan.inputs[1]))
+        c = evaluate(cast(Uop[T], plan.inputs[2]))
+        return a.sub_mul(b, c)
+    if plan.kind == KernelKind.WHERE_GT:
             a = evaluate(cast(Uop[f32], plan.inputs[0]))
             b = evaluate(cast(Uop[f32], plan.inputs[1]))
             x = evaluate(cast(Uop[T], plan.inputs[2]))
             y = evaluate(cast(Uop[T], plan.inputs[3]))
             return TensorData.where_gt(a, b, x, y)
+    if plan.kind == KernelKind.ADD_MATMUL:
+        a = evaluate(cast(Uop[T], plan.inputs[0]))
+        b = evaluate(cast(Uop[T], plan.inputs[1]))
+        c = evaluate(cast(Uop[T], plan.inputs[2]))
+        return a.add_matmul(b, c)
+    if plan.kind == KernelKind.ADD_TILE_MATMUL:
+        a = evaluate(cast(Uop[T], plan.inputs[0]))
+        b = evaluate(cast(Uop[T], plan.inputs[1]))
+        c = evaluate(cast(Uop[T], plan.inputs[2]))
+        return a.add_tile_matmul(b, c)
+    if plan.kind == KernelKind.TILE_MATMUL:
+        a = evaluate(cast(Uop[T], plan.inputs[0]))
+        b = evaluate(cast(Uop[T], plan.inputs[1]))
+        # FIXME: better diagnostics for tile_matmul(b, c)
+        return a.tile_matmul(b)
+    node = plan.root
     return evaluate_uncached(node)
 
 def evaluate_uncached[T](node: Uop[T]) -> TensorData[T]:
@@ -56,6 +68,10 @@ def evaluate_uncached[T](node: Uop[T]) -> TensorData[T]:
         lhs = evaluate(cast(Uop[T], node.src[0]))
         rhs = evaluate(cast(Uop[T], node.src[1]))
         return lhs @ rhs
+    elif node.op == Ops.TILE_MATMUL:
+        lhs = evaluate(cast(Uop[T], node.src[0]))
+        rhs = evaluate(cast(Uop[T], node.src[1]))
+        return lhs.tile_matmul(rhs)
     elif node.op == Ops.WHERE:
         condition = evaluate(cast(Uop[bool], node.src[0]))
         lhs = evaluate(cast(Uop[T], node.src[1]))

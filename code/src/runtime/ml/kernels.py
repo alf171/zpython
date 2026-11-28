@@ -84,19 +84,101 @@ def matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
 
 @gpu
 # (i, j) @ (j,k) = (i,k)
-def matmul_tile[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
+def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) -> None:
+    TILE: i32 = 8
     col = global_id(0)
     row = global_id(1)
     lr = local_id(0)
     lc = local_id(1)
+    slot = lc * TILE + lr
 
-    acc: U = 0
-    for j in range(a.cols):
-        av = a.load(col, j)
-        acc += av * b.load(j, row)
+    # support expression to allow for TILE * TILE * sizeof(elem)
+    tile_a: lds_ptr[f32] = lds_alloc(256)
+    tile_b: lds_ptr[f32] = lds_alloc(256)
+
+    acc: f32 = 0
+    k0: i32 = 0
+    # FIXME: support for k in range(0, a.cols, TILE):
+    # FIXME: while k0 < a.cols is slower than saving a.cols in a variable.. need to improve hoist
+    cols = a.cols
+    while k0 < cols:
+        tile_a[slot] = a.load(row, k0 + lr)
+        tile_b[slot] = b.load(k0 + lc, col)
+        workgroup_barrier()
+
+        # FIXME: manually unroll this loop
+        # for k in range(TILE):
+        #     acc += tile_a[lc * TILE + k] * tile_b[TILE * k + lr]
+        acc += tile_a[lc * TILE + 0] * tile_b[TILE * 0 + lr]
+        acc += tile_a[lc * TILE + 1] * tile_b[TILE * 1 + lr]
+        acc += tile_a[lc * TILE + 2] * tile_b[TILE * 2 + lr]
+        acc += tile_a[lc * TILE + 3] * tile_b[TILE * 3 + lr]
+        acc += tile_a[lc * TILE + 4] * tile_b[TILE * 4 + lr]
+        acc += tile_a[lc * TILE + 5] * tile_b[TILE * 5 + lr]
+        acc += tile_a[lc * TILE + 6] * tile_b[TILE * 6 + lr]
+        acc += tile_a[lc * TILE + 7] * tile_b[TILE * 7 + lr]
+
+        workgroup_barrier()
+        k0 += TILE
 
     # (i, k)
     out.store(row, col, acc)
+
+@gpu
+# (i, j) @ (j,k) = (i,k)
+# column major
+def add_matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U], c: TensorData[U]) -> None:
+    k = global_id(0)
+    i = global_id(1)
+
+    acc: U = 0
+    for j in range(a.cols):
+        acc += a.load(i, j) * b.load(j, k)
+
+    # (i, k)
+    out.store(i, k, acc + c.load(i, k))
+
+@gpu
+# (i, j) @ (j,k) = (i,k)
+def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32], c: TensorData[f32]) -> None:
+    TILE: i32 = 8
+    col = global_id(0)
+    row = global_id(1)
+    lr = local_id(0)
+    lc = local_id(1)
+    slot = lc * TILE + lr
+
+    # support expression to allow for TILE * TILE * sizeof(elem)
+    tile_a: lds_ptr[f32] = lds_alloc(256)
+    tile_b: lds_ptr[f32] = lds_alloc(256)
+
+    acc: f32 = 0
+    k0: i32 = 0
+    # FIXME: support for k in range(0, a.cols, TILE):
+    # FIXME: while k0 < a.cols is slower than saving a.cols in a variable.. need to improve hoist
+    cols = a.cols
+    while k0 < cols:
+        tile_a[slot] = a.load(row, k0 + lr)
+        tile_b[slot] = b.load(k0 + lc, col)
+        workgroup_barrier()
+
+        # FIXME: manually unroll this loop
+        # for k in range(TILE):
+        #     acc += tile_a[lc * TILE + k] * tile_b[TILE * k + lr]
+        acc += tile_a[lc * TILE + 0] * tile_b[TILE * 0 + lr]
+        acc += tile_a[lc * TILE + 1] * tile_b[TILE * 1 + lr]
+        acc += tile_a[lc * TILE + 2] * tile_b[TILE * 2 + lr]
+        acc += tile_a[lc * TILE + 3] * tile_b[TILE * 3 + lr]
+        acc += tile_a[lc * TILE + 4] * tile_b[TILE * 4 + lr]
+        acc += tile_a[lc * TILE + 5] * tile_b[TILE * 5 + lr]
+        acc += tile_a[lc * TILE + 6] * tile_b[TILE * 6 + lr]
+        acc += tile_a[lc * TILE + 7] * tile_b[TILE * 7 + lr]
+
+        workgroup_barrier()
+        k0 += TILE
+
+    # (i, k)
+    out.store(row, col, acc + c.load(row, col))
 
 @gpu
 def where[U](out: TensorData[U], mask: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:

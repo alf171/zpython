@@ -21,6 +21,10 @@ def grad_rule[T](node: Uop[T], incoming: Uop[T]) -> list[Uop[T]|None]:
         lhs = cast(Uop[T], node.src[0])
         rhs = cast(Uop[T], node.src[1])
         return [incoming @ rhs.transpose(), lhs.transpose() @ incoming]
+    elif node.op == Ops.TILE_MATMUL:
+        lhs = cast(Uop[T], node.src[0])
+        rhs = cast(Uop[T], node.src[1])
+        return [incoming.tile_matmul(rhs.transpose()), lhs.transpose().tile_matmul(incoming)]
     elif node.op == Ops.WHERE:
         mask = cast(Uop[bool], node.src[0])
         zero_t: T = 0

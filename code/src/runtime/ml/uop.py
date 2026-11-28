@@ -93,6 +93,10 @@ class Uop[T]():
         shape = (self.shape[0], other.shape[1])
         return Uop([self, other], Ops.MATMUL, shape, 0)
 
+    def tile_matmul(self, other: Uop[T]) -> Uop[T]:
+        shape = (self.shape[0], other.shape[1])
+        return Uop([self, other], Ops.TILE_MATMUL, shape, 0)
+
     def __neg__(self) -> Tensor[T]:
         minus_one_t: T = -1
         minus_one = Uop.fill(self.shape, minus_one_t)

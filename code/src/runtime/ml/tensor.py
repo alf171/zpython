@@ -119,6 +119,9 @@ class Tensor[T]:
     def __matmul__(self, other: Tensor[T]) -> Tensor[T]:
         return Tensor._init(self.uop @ other.uop)
 
+    def tile_matmul(self, other: Tensor[T]) -> Tensor[T]:
+        return Tensor._init(self.uop.tile_matmul(other.uop))
+
     def __neg__(self) -> Tensor[T]:
         return Tensor._init(-self.uop)
 
