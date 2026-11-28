@@ -445,6 +445,12 @@ pub const Instruction = union(enum) {
                 gi.axis.print();
                 debugPrint(")\n", .{});
             },
+            .local_idx => |li| {
+                li.dst.operand.print();
+                debugPrint(" <- local_id(", .{});
+                li.axis.print();
+                debugPrint(")\n", .{});
+            },
             // delegate to lir
             .lir => |l| try l.printFn(),
             else => |term| {

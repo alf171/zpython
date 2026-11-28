@@ -26,4 +26,4 @@ spill rounds: 3
 actual output:
 0.00000
 1.00000
-[!!memory report!!]: allocs=152 frees=152 allocated_bytes=4068 freed_bytes=4068
+[!!memory report!!]: allocs=152 frees=152 allocated_bytes=4084 freed_bytes=4084

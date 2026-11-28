@@ -14,8 +14,8 @@ for i in range(25):
 print("\n", end="")
 
 performance report: (ORIGIN=user)
-number of asm lines: 258
-mov count: 195
+number of asm lines: 259
+mov count: 196
 memory load count: 13
 memory store count: 61
 conditional jumps: 1

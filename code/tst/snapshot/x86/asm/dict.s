@@ -140,7 +140,7 @@ main_L0:
 	movq %r12, %rdi
 	movq %r13, %rsi
 	movq %rbx, %rdx
-	callq _dict__dict____init____class_14_i64
+	callq _dict__dict____init____class_16_i64
 	movq $18, %rdi
 	callq arena_malloc
 	movq %rax, %rbx
@@ -184,7 +184,7 @@ main_L0:
 	callq _str__str____init__
 	movq %r12, %rdi
 	movq %r13, %rsi
-	callq _dict__dict____getitem____class_14_i64
+	callq _dict__dict____getitem____class_16_i64
 	movq %rax, %r13
 	movq $10, %rdi
 	callq arena_malloc
@@ -234,7 +234,7 @@ main_L0:
 	callq _str__str____init__
 	movq %r12, %rdi
 	movq %r13, %rsi
-	callq _dict__dict____getitem____class_14_i64
+	callq _dict__dict____getitem____class_16_i64
 	movq %rax, %r13
 	movq $10, %rdi
 	callq arena_malloc
@@ -287,7 +287,7 @@ main_L0:
 	callq _str__str____init__
 	movq %r12, %rdi
 	movq %r13, %rsi
-	callq _dict__dict____getitem____class_14_i64
+	callq _dict__dict____getitem____class_16_i64
 	movq %rax, %r13
 	movq $10, %rdi
 	callq arena_malloc
@@ -337,7 +337,7 @@ main_L0:
 	callq _str__str____init__
 	movq %r12, %rdi
 	movq %r13, %rsi
-	callq _dict__dict____contains____class_14_i64
+	callq _dict__dict____contains____class_16_i64
 	movq %rax, %r13
 	movq $10, %rdi
 	callq arena_malloc
@@ -390,7 +390,7 @@ main_L0:
 	callq _str__str____init__
 	movq %r12, %rdi
 	movq %r13, %rsi
-	callq _dict__dict____contains____class_14_i64
+	callq _dict__dict____contains____class_16_i64
 	movq %rax, %r12
 	movq $10, %rdi
 	callq arena_malloc
@@ -595,35 +595,6 @@ _data__TensorData__randn_epilogue:
 	popq %rbx
 	addq $8, %rsp
 	addq $16, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_indexing__index_2d:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_indexing__index_2d_L0:
-	movq %rdi, %r9
-	movq %rsi, %r8
-	movq %rdx, %rsi
-	movq %rcx, %rdi
-	imulq %r9, %rsi
-	imulq %r8, %rdi
-	addq %rsi, %rdi
-	movq %rdi, %rax
-	jmp _indexing__index_2d_epilogue
-_indexing__index_2d_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
 	popq %rbp
 	retq
 # origin: runtime
@@ -2244,87 +2215,6 @@ _str__str____init___epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_str__str____getitem__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____getitem___L0:
-	movq %rsi, %rdx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rdx, %rdi
-	movzbq (%rdi,%rsi), %rdi
-	movq %rdi, %rax
-	jmp _str__str____getitem___epilogue
-_str__str____getitem___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_str__str____setitem__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____setitem___L0:
-	movq %rsi, %rcx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rcx, %rdi
-	movb %dl, (%rsi,%rdi)
-	jmp _str__str____setitem___epilogue
-_str__str____setitem___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_str__str____len__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____len___L0:
-	movq 0(%rdi), %rdi
-	movslq 0(%rdi), %rsi
-	movq $1, %rdi
-	movq %rdi, %r11
-	movq %rsi, %rdi
-	subq %r11, %rdi
-	movq %rdi, %rax
-	jmp _str__str____len___epilogue
-_str__str____len___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
 _str__str____eq__:
 	pushq %rbp
 	movq %rsp, %rbp
@@ -2682,7 +2572,7 @@ _str__str____add___epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_dict__dict____init____class_14_i64:
+_dict__dict____init____class_16_i64:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $16, %rsp
@@ -2692,7 +2582,7 @@ _dict__dict____init____class_14_i64:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_dict__dict____init____class_14_i64_L0:
+_dict__dict____init____class_16_i64_L0:
 	movq %rdi, %r15
 	movq %rsi, %r14
 	movq %rdx, %rdi
@@ -2731,15 +2621,15 @@ _dict__dict____init____class_14_i64_L0:
 	movl %edi, 24(%r15)
 	movq $0, %r9
 	movq $0, %r8
-	jmp _dict__dict____init____class_14_i64_L1
-_dict__dict____init____class_14_i64_L1:
+	jmp _dict__dict____init____class_16_i64_L1
+_dict__dict____init____class_16_i64_L1:
 	cmpq %rbx, %r8
 	setl %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _dict__dict____init____class_14_i64_L2
-	jmp _dict__dict____init____class_14_i64_L3
-_dict__dict____init____class_14_i64_L2:
+	jne _dict__dict____init____class_16_i64_L2
+	jmp _dict__dict____init____class_16_i64_L3
+_dict__dict____init____class_16_i64_L2:
 	movq %r9, %rcx
 	addq %r8, %rcx
 	movq $0, %rdx
@@ -2749,21 +2639,21 @@ _dict__dict____init____class_14_i64_L2:
 	movb %dl, (%rsi,%rdi)
 	movq $1, %rdi
 	addq %rdi, %r8
-	jmp _dict__dict____init____class_14_i64_L1
-_dict__dict____init____class_14_i64_L3:
+	jmp _dict__dict____init____class_16_i64_L1
+_dict__dict____init____class_16_i64_L3:
 	movslq 0(%r14), %rdi
 	movq $0, %r13
 	movq %rdi, %r12
 	movq $0, %rbx
-	jmp _dict__dict____init____class_14_i64_L4
-_dict__dict____init____class_14_i64_L4:
+	jmp _dict__dict____init____class_16_i64_L4
+_dict__dict____init____class_16_i64_L4:
 	cmpq %r12, %rbx
 	setl %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _dict__dict____init____class_14_i64_L5
-	jmp _dict__dict____init____class_14_i64_L6
-_dict__dict____init____class_14_i64_L5:
+	jne _dict__dict____init____class_16_i64_L5
+	jmp _dict__dict____init____class_16_i64_L6
+_dict__dict____init____class_16_i64_L5:
 	movq %r13, %rcx
 	addq %rbx, %rcx
 	movq $8, %rdi
@@ -2780,14 +2670,14 @@ _dict__dict____init____class_14_i64_L5:
 	addq %rsi, %rdi
 	movq (%rdi,%r14), %rsi
 	movq %r15, %rdi
-	callq _dict__dict____setitem____class_14_i64
+	callq _dict__dict____setitem____class_16_i64
 	movq $1, %rdi
 	addq %rbx, %rdi
 	movq %rdi, %rbx
-	jmp _dict__dict____init____class_14_i64_L4
-_dict__dict____init____class_14_i64_L6:
-	jmp _dict__dict____init____class_14_i64_epilogue
-_dict__dict____init____class_14_i64_epilogue:
+	jmp _dict__dict____init____class_16_i64_L4
+_dict__dict____init____class_16_i64_L6:
+	jmp _dict__dict____init____class_16_i64_epilogue
+_dict__dict____init____class_16_i64_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -2798,7 +2688,7 @@ _dict__dict____init____class_14_i64_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_dict__dict____getitem____class_14_i64:
+_dict__dict____getitem____class_16_i64:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -2807,10 +2697,10 @@ _dict__dict____getitem____class_14_i64:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_dict__dict____getitem____class_14_i64_L0:
+_dict__dict____getitem____class_16_i64_L0:
 	movq %rdi, %rbx
 	movq %rbx, %rdi
-	callq _dict__dict___get__class_14_i64
+	callq _dict__dict___get__class_16_i64
 	movq %rax, %rsi
 	movq 8(%rbx), %rdx
 	movq $8, %rdi
@@ -2819,59 +2709,8 @@ _dict__dict____getitem____class_14_i64_L0:
 	addq %rsi, %rdi
 	movq (%rdi,%rdx), %rdi
 	movq %rdi, %rax
-	jmp _dict__dict____getitem____class_14_i64_epilogue
-_dict__dict____getitem____class_14_i64_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____len____class_1:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____len____class_1_L0:
-	movslq 8(%rdi), %rdi
-	movq %rdi, %rax
-	jmp _list__list____len____class_1_epilogue
-_list__list____len____class_1_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____getitem____class_1:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____getitem____class_1_L0:
-	movq 0(%rdi), %rdx
-	movq $8, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq (%rdi,%rdx), %rdi
-	movq %rdi, %rax
-	jmp _list__list____getitem____class_1_epilogue
-_list__list____getitem____class_1_epilogue:
+	jmp _dict__dict____getitem____class_16_i64_epilogue
+_dict__dict____getitem____class_16_i64_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -3190,7 +3029,7 @@ _list__list____init____char_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_list__list____setitem____char:
+_dict__dict____setitem____class_16_i64:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -3199,33 +3038,7 @@ _list__list____setitem____char:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_list__list____setitem____char_L0:
-	movq %rsi, %rcx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rcx, %rdi
-	movb %dl, (%rsi,%rdi)
-	jmp _list__list____setitem____char_epilogue
-_list__list____setitem____char_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_dict__dict____setitem____class_14_i64:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_dict__dict____setitem____class_14_i64_L0:
+_dict__dict____setitem____class_16_i64_L0:
 	movq %rdi, %rbx
 	movq %rsi, %r13
 	movq %rdx, %r12
@@ -3243,18 +3056,18 @@ _dict__dict____setitem____class_14_i64_L0:
 	setge %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _dict__dict____setitem____class_14_i64_L1
-	jmp _dict__dict____setitem____class_14_i64_L2
-_dict__dict____setitem____class_14_i64_L1:
+	jne _dict__dict____setitem____class_16_i64_L1
+	jmp _dict__dict____setitem____class_16_i64_L2
+_dict__dict____setitem____class_16_i64_L1:
 	movq %rbx, %rdi
-	callq _dict__dict___grow__class_14_i64
-	jmp _dict__dict____setitem____class_14_i64_L3
-_dict__dict____setitem____class_14_i64_L2:
-	jmp _dict__dict____setitem____class_14_i64_L3
-_dict__dict____setitem____class_14_i64_L3:
+	callq _dict__dict___grow__class_16_i64
+	jmp _dict__dict____setitem____class_16_i64_L3
+_dict__dict____setitem____class_16_i64_L2:
+	jmp _dict__dict____setitem____class_16_i64_L3
+_dict__dict____setitem____class_16_i64_L3:
 	movq %rbx, %rdi
 	movq %r13, %rsi
-	callq _dict__dict___get__class_14_i64
+	callq _dict__dict___get__class_16_i64
 	movq %rax, %rdx
 	movq 0(%rbx), %rcx
 	movq $8, %rdi
@@ -3279,8 +3092,8 @@ _dict__dict____setitem____class_14_i64_L3:
 	movq $1, %rdi
 	addq %rsi, %rdi
 	movl %edi, 24(%rbx)
-	jmp _dict__dict____setitem____class_14_i64_epilogue
-_dict__dict____setitem____class_14_i64_epilogue:
+	jmp _dict__dict____setitem____class_16_i64_epilogue
+_dict__dict____setitem____class_16_i64_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -3290,7 +3103,7 @@ _dict__dict____setitem____class_14_i64_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_dict__dict___get__class_14_i64:
+_dict__dict___get__class_16_i64:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -3299,7 +3112,7 @@ _dict__dict___get__class_14_i64:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_dict__dict___get__class_14_i64_L0:
+_dict__dict___get__class_16_i64_L0:
 	movq %rdi, %r14
 	movq %rsi, %r13
 	movq 8(%r14), %rdi
@@ -3317,16 +3130,16 @@ _dict__dict___get__class_14_i64_L0:
 	popq %rdx
 	popq %rax
 	movq %r11, %rbx
-	jmp _dict__dict___get__class_14_i64_L1
-_dict__dict___get__class_14_i64_L1:
+	jmp _dict__dict___get__class_16_i64_L1
+_dict__dict___get__class_16_i64_L1:
 	movq 16(%r14), %rsi
 	movq $8, %rdi
 	addq %rbx, %rdi
 	movzbq (%rdi,%rsi), %rdi
 	cmpq $0, %rdi
-	jne _dict__dict___get__class_14_i64_L2
-	jmp _dict__dict___get__class_14_i64_L3
-_dict__dict___get__class_14_i64_L2:
+	jne _dict__dict___get__class_16_i64_L2
+	jmp _dict__dict___get__class_16_i64_L3
+_dict__dict___get__class_16_i64_L2:
 	movq 0(%r14), %rdx
 	movq $8, %rdi
 	movq %rbx, %rsi
@@ -3338,17 +3151,17 @@ _dict__dict___get__class_14_i64_L2:
 	callq _str__str____eq__
 	movq %rax, %rdi
 	cmpq $0, %rdi
-	jne _dict__dict___get__class_14_i64_L4
-	jmp _dict__dict___get__class_14_i64_L5
-_dict__dict___get__class_14_i64_L3:
+	jne _dict__dict___get__class_16_i64_L4
+	jmp _dict__dict___get__class_16_i64_L5
+_dict__dict___get__class_16_i64_L3:
 	movq %rbx, %rax
-	jmp _dict__dict___get__class_14_i64_epilogue
-_dict__dict___get__class_14_i64_L4:
+	jmp _dict__dict___get__class_16_i64_epilogue
+_dict__dict___get__class_16_i64_L4:
 	movq %rbx, %rax
-	jmp _dict__dict___get__class_14_i64_epilogue
-_dict__dict___get__class_14_i64_L5:
-	jmp _dict__dict___get__class_14_i64_L6
-_dict__dict___get__class_14_i64_L6:
+	jmp _dict__dict___get__class_16_i64_epilogue
+_dict__dict___get__class_16_i64_L5:
+	jmp _dict__dict___get__class_16_i64_L6
+_dict__dict___get__class_16_i64_L6:
 	movq $1, %rdi
 	addq %rbx, %rdi
 	pushq %rax
@@ -3361,8 +3174,8 @@ _dict__dict___get__class_14_i64_L6:
 	popq %rdx
 	popq %rax
 	movq %r11, %rbx
-	jmp _dict__dict___get__class_14_i64_L1
-_dict__dict___get__class_14_i64_epilogue:
+	jmp _dict__dict___get__class_16_i64_L1
+_dict__dict___get__class_16_i64_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -3692,9 +3505,9 @@ _uop__Uop____init____f32:
 	pushq %r15
 _uop__Uop____init____f32_L0:
 	movq %rdi, %rbx
-	movq %rdx, %rdi
+	movq %rdx, %r13
+	movq %rcx, %rdi
 	movq %rdi, -8(%rbp)
-	movq %rcx, %r13
 	movq %r8, %r12
 	movq %rsi, 0(%rbx)
 	movq $8, %rdi
@@ -3709,9 +3522,9 @@ _uop__Uop____init____f32_L0:
 	movq %r14, %rsi
 	callq _list__list____init____class_3_f32
 	movq %r15, 8(%rbx)
+	movq %r13, 16(%rbx)
 	movq -8(%rbp), %rdi
-	movq %rdi, 16(%rbx)
-	movq %r13, 24(%rbx)
+	movq %rdi, 24(%rbx)
 	movl %r12d, 32(%rbx)
 	movq $8, %rdi
 	callq arena_malloc
@@ -3837,7 +3650,7 @@ _list__list__append__class_2_f32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_dict__dict___grow__class_14_i64:
+_dict__dict___grow__class_16_i64:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $16, %rsp
@@ -3847,13 +3660,13 @@ _dict__dict___grow__class_14_i64:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_dict__dict___grow__class_14_i64_L0:
+_dict__dict___grow__class_16_i64_L0:
 	movq %rdi, %r15
 	movq 0(%r15), %r14
 	movq 8(%r15), %rdi
-	movq %rdi, -16(%rbp)
-	movq 16(%r15), %rdi
 	movq %rdi, -8(%rbp)
+	movq 16(%r15), %rdi
+	movq %rdi, -16(%rbp)
 	movslq 0(%r14), %rbx
 	movq $2, %rdi
 	movq %rbx, %rsi
@@ -3889,15 +3702,15 @@ _dict__dict___grow__class_14_i64_L0:
 	movq %rdi, 24(%r15)
 	movq $0, %r9
 	movq $0, %r8
-	jmp _dict__dict___grow__class_14_i64_L1
-_dict__dict___grow__class_14_i64_L1:
+	jmp _dict__dict___grow__class_16_i64_L1
+_dict__dict___grow__class_16_i64_L1:
 	cmpq %r12, %r8
 	setl %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _dict__dict___grow__class_14_i64_L2
-	jmp _dict__dict___grow__class_14_i64_L3
-_dict__dict___grow__class_14_i64_L2:
+	jne _dict__dict___grow__class_16_i64_L2
+	jmp _dict__dict___grow__class_16_i64_L3
+_dict__dict___grow__class_16_i64_L2:
 	movq %r9, %rcx
 	addq %r8, %rcx
 	movq $0, %rdx
@@ -3907,39 +3720,39 @@ _dict__dict___grow__class_14_i64_L2:
 	movb %dl, (%rsi,%rdi)
 	movq $1, %rdi
 	addq %rdi, %r8
-	jmp _dict__dict___grow__class_14_i64_L1
-_dict__dict___grow__class_14_i64_L3:
+	jmp _dict__dict___grow__class_16_i64_L1
+_dict__dict___grow__class_16_i64_L3:
 	movq $0, %r13
 	movq %rbx, %r12
 	movq $0, %rbx
-	jmp _dict__dict___grow__class_14_i64_L4
-_dict__dict___grow__class_14_i64_L4:
+	jmp _dict__dict___grow__class_16_i64_L4
+_dict__dict___grow__class_16_i64_L4:
 	cmpq %r12, %rbx
 	setl %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _dict__dict___grow__class_14_i64_L5
-	jmp _dict__dict___grow__class_14_i64_L6
-_dict__dict___grow__class_14_i64_L5:
+	jne _dict__dict___grow__class_16_i64_L5
+	jmp _dict__dict___grow__class_16_i64_L6
+_dict__dict___grow__class_16_i64_L5:
 	movq %r13, %rdx
 	addq %rbx, %rdx
 	movq $8, %rdi
 	movq %rdx, %rsi
 	addq %rdi, %rsi
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movzbq (%rsi,%rdi), %rdi
 	cmpq $0, %rdi
-	jne _dict__dict___grow__class_14_i64_L7
-	jmp _dict__dict___grow__class_14_i64_L8
-_dict__dict___grow__class_14_i64_L6:
-	jmp _dict__dict___grow__class_14_i64_epilogue
-_dict__dict___grow__class_14_i64_L7:
+	jne _dict__dict___grow__class_16_i64_L7
+	jmp _dict__dict___grow__class_16_i64_L8
+_dict__dict___grow__class_16_i64_L6:
+	jmp _dict__dict___grow__class_16_i64_epilogue
+_dict__dict___grow__class_16_i64_L7:
 	movq $8, %rdi
 	movq %rdx, %rsi
 	imulq %rdi, %rsi
 	movq $8, %rdi
 	addq %rdi, %rsi
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq (%rsi,%rdi), %rcx
 	movq $8, %rdi
 	movq %rdx, %rsi
@@ -3949,16 +3762,16 @@ _dict__dict___grow__class_14_i64_L7:
 	movq (%rdi,%r14), %rsi
 	movq %r15, %rdi
 	movq %rcx, %rdx
-	callq _dict__dict____setitem____class_14_i64
-	jmp _dict__dict___grow__class_14_i64_L9
-_dict__dict___grow__class_14_i64_L8:
-	jmp _dict__dict___grow__class_14_i64_L9
-_dict__dict___grow__class_14_i64_L9:
+	callq _dict__dict____setitem____class_16_i64
+	jmp _dict__dict___grow__class_16_i64_L9
+_dict__dict___grow__class_16_i64_L8:
+	jmp _dict__dict___grow__class_16_i64_L9
+_dict__dict___grow__class_16_i64_L9:
 	movq $1, %rdi
 	addq %rbx, %rdi
 	movq %rdi, %rbx
-	jmp _dict__dict___grow__class_14_i64_L4
-_dict__dict___grow__class_14_i64_epilogue:
+	jmp _dict__dict___grow__class_16_i64_L4
+_dict__dict___grow__class_16_i64_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -4173,7 +3986,7 @@ _list__list___grow__class_2_f32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_dict__dict____contains____class_14_i64:
+_dict__dict____contains____class_16_i64:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -4182,18 +3995,18 @@ _dict__dict____contains____class_14_i64:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_dict__dict____contains____class_14_i64_L0:
+_dict__dict____contains____class_16_i64_L0:
 	movq %rdi, %rbx
 	movq %rbx, %rdi
-	callq _dict__dict___get__class_14_i64
+	callq _dict__dict___get__class_16_i64
 	movq %rax, %rdx
 	movq 16(%rbx), %rsi
 	movq $8, %rdi
 	addq %rdx, %rdi
 	movzbq (%rdi,%rsi), %rdi
 	movq %rdi, %rax
-	jmp _dict__dict____contains____class_14_i64_epilogue
-_dict__dict____contains____class_14_i64_epilogue:
+	jmp _dict__dict____contains____class_16_i64_epilogue
+_dict__dict____contains____class_16_i64_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13

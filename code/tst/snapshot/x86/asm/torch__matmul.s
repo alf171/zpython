@@ -4,7 +4,7 @@
 main:
 	pushq %rbp
 	movq %rsp, %rbp
-	subq $32, %rsp
+	subq $96, %rsp
 	subq $8, %rsp
 	pushq %rbx
 	pushq %r12
@@ -12,128 +12,215 @@ main:
 	pushq %r14
 	pushq %r15
 main_L0:
-	movl $1073741824, %r11d
-	movd %r11d, %xmm0
-	 movq %xmm0, %xmm0
-	movl $0x80000000, %r11d
-	movd %r11d, %xmm15
-	 xorps %xmm15, %xmm0
-	movq %xmm0, -16(%rbp)
-	movl $1065353216, %r11d
-	movd %r11d, %xmm0
-	 movq %xmm0, %xmm0
-	movl $0x80000000, %r11d
-	movd %r11d, %xmm15
-	 xorps %xmm15, %xmm0
-	movq %xmm0, -24(%rbp)
-	movq $32, %rdi
+	movq $42, %rdi
+	callq srand
+	movq $1024, %r12
+	movq $1024, %rbx
+	movq $16, %rdi
 	callq arena_malloc
+	movq %rax, %rdi
+	movq %r12, 0(%rdi)
+	movq %rbx, 8(%rdi)
+	callq _tensor__Tensor__randn
+	movq %rax, %rdi
+	movq %rdi, -24(%rbp)
+	movq $1024, %r12
+	movq $1024, %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %r12, 0(%rdi)
+	movq %rbx, 8(%rdi)
+	callq _tensor__Tensor__randn
+	movq %rax, %rdi
+	movq %rdi, -16(%rbp)
+	movq -24(%rbp), %rdi
+	movq -16(%rbp), %rsi
+	callq _tensor__Tensor____matmul____f32
 	movq %rax, %rbx
-	movq $6, %rdi
-	movq %rdi, 0(%rbx)
-	movq $8, %rdi
-	movl $1069547520, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq -16(%rbp), %xmm0
-	movq $12, %rdi
-	movss %xmm0, (%rbx,%rdi)
-	movq $16, %rdi
-	movl $0, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq $20, %rdi
-	movl $1078984704, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq -24(%rbp), %xmm0
-	movq $24, %rdi
-	movss %xmm0, (%rbx,%rdi)
-	movq $28, %rdi
-	movl $1056964608, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq $3, %r14
-	movq $2, %r12
-	movq $16, %rdi
+	movq -24(%rbp), %rdi
+	movq -16(%rbp), %rsi
+	callq _tensor__Tensor__tile_matmul__f32
+	movq %rax, %r12
+	movq $23, %rdi
 	callq arena_malloc
 	movq %rax, %r13
-	movl %r14d, 0(%r13)
-	movl %r12d, 8(%r13)
-	movq $16, %rdi
-	callq arena_malloc
-	movq %rax, %r12
-	movq %r12, %rdi
-	movq %rbx, %rsi
-	movq %r13, %rdx
-	callq _tensor__Tensor____init____f32
-	movl $1065353216, %r11d
-	movd %r11d, %xmm0
-	 movq %xmm0, %xmm0
-	movl $0x80000000, %r11d
-	movd %r11d, %xmm15
-	 xorps %xmm15, %xmm0
-	movq %xmm0, -8(%rbp)
-	movl $1073741824, %r11d
-	movd %r11d, %xmm0
-	 movq %xmm0, %xmm0
-	movl $0x80000000, %r11d
-	movd %r11d, %xmm15
-	 xorps %xmm15, %xmm0
-	movq %xmm0, -32(%rbp)
-	movq $40, %rdi
-	callq arena_malloc
-	movq %rax, %rbx
-	movq $8, %rdi
-	movq %rdi, 0(%rbx)
-	movq $8, %rdi
-	movl $1073741824, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq -8(%rbp), %xmm0
-	movq $12, %rdi
-	movss %xmm0, (%rbx,%rdi)
-	movq $16, %rdi
-	movl $1056964608, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq $20, %rdi
-	movl $1082130432, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq $24, %rdi
-	movl $1069547520, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq $28, %rdi
-	movl $1073741824, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq -32(%rbp), %xmm0
+	movq $15, %rdi
+	movq %rdi, 0(%r13)
+	movq $8, %rsi
+	movq $82, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $9, %rsi
+	movq $69, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $10, %rsi
+	movq $71, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $11, %rsi
+	movq $85, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $12, %rsi
+	movq $76, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $13, %rsi
+	movq $65, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $14, %rsi
+	movq $82, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $15, %rsi
 	movq $32, %rdi
-	movss %xmm0, (%rbx,%rdi)
-	movq $36, %rdi
-	movl $0, %r11d
-	movd %r11d, %xmm0
-	movss %xmm0, (%rbx,%rdi)
-	movq $2, %r15
-	movq $4, %r13
-	movq $16, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $16, %rsi
+	movq $77, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $17, %rsi
+	movq $65, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $18, %rsi
+	movq $84, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $19, %rsi
+	movq $77, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $20, %rsi
+	movq $85, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $21, %rsi
+	movq $76, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $22, %rsi
+	movq $0, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $8, %rdi
 	callq arena_malloc
 	movq %rax, %r14
-	movl %r15d, 0(%r14)
-	movl %r13d, 8(%r14)
-	movq $16, %rdi
+	movq %r14, %rdi
+	movq %r13, %rsi
+	callq _str__str____init__
+	movq $10, %rdi
 	callq arena_malloc
 	movq %rax, %r13
-	movq %r13, %rdi
-	movq %rbx, %rsi
-	movq %r14, %rdx
-	callq _tensor__Tensor____init____f32
-	movq %r12, %rdi
+	movq $2, %rdi
+	movq %rdi, 0(%r13)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r15
+	movq %r15, %rdi
 	movq %r13, %rsi
-	callq _tensor__Tensor____matmul____f32
-	movq %rax, %r12
+	callq _str__str____init__
+	movq %r14, %rdi
+	movq %r15, %rsi
+	callq _str__str____print__
+	movq $0, %r14
+	movq $0, %r13
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r14, 0(%rsi)
+	movq %r13, 8(%rsi)
+	movq %rbx, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -88(%rbp)
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $2, %rdi
+	movq %rdi, 0(%r13)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq %r14, %rdi
+	movq %r13, %rsi
+	callq _str__str____init__
+	movq -88(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
+	movq %r14, %rsi
+	callq _print__print_float
+	movq $10, %r14
+	movq $10, %r13
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r14, 0(%rsi)
+	movq %r13, 8(%rsi)
+	movq %rbx, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -32(%rbp)
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $2, %rdi
+	movq %rdi, 0(%r13)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq %r14, %rdi
+	movq %r13, %rsi
+	callq _str__str____init__
+	movq -32(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
+	movq %r14, %rsi
+	callq _print__print_float
+	movq $100, %r14
+	movq $100, %r13
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r14, 0(%rsi)
+	movq %r13, 8(%rsi)
+	movq %rbx, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -64(%rbp)
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $2, %rdi
+	movq %rdi, 0(%r13)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%r13,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq %r14, %rdi
+	movq %r13, %rsi
+	callq _str__str____init__
+	movq -64(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
+	movq %r14, %rsi
+	callq _print__print_float
+	movq $1000, %r14
+	movq $1000, %r13
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r14, 0(%rsi)
+	movq %r13, 8(%rsi)
+	movq %rbx, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -80(%rbp)
 	movq $10, %rdi
 	callq arena_malloc
 	movq %rax, %rbx
@@ -151,12 +238,263 @@ main_L0:
 	movq %r13, %rdi
 	movq %rbx, %rsi
 	callq _str__str____init__
-	movq %r12, %rdi
+	movq -80(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
 	movq %r13, %rsi
-	callq _tensor__Tensor____print____f32
+	callq _print__print_float
+	movq $20, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $12, %rdi
+	movq %rdi, 0(%rbx)
+	movq $8, %rsi
+	movq $84, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $9, %rsi
+	movq $73, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $10, %rsi
+	movq $76, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $11, %rsi
+	movq $69, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $12, %rsi
+	movq $32, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $13, %rsi
+	movq $77, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $14, %rsi
+	movq $65, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $15, %rsi
+	movq $84, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $16, %rsi
+	movq $77, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $17, %rsi
+	movq $85, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $18, %rsi
+	movq $76, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $19, %rsi
+	movq $0, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq %r13, %rdi
+	movq %rbx, %rsi
+	callq _str__str____init__
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $2, %rdi
+	movq %rdi, 0(%rbx)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq %r14, %rdi
+	movq %rbx, %rsi
+	callq _str__str____init__
+	movq %r13, %rdi
+	movq %r14, %rsi
+	callq _str__str____print__
+	movq $0, %r13
+	movq $0, %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r13, 0(%rsi)
+	movq %rbx, 8(%rsi)
+	movq %r12, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -40(%rbp)
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $2, %rdi
+	movq %rdi, 0(%rbx)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq %r13, %rdi
+	movq %rbx, %rsi
+	callq _str__str____init__
+	movq -40(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
+	movq %r13, %rsi
+	callq _print__print_float
+	movq $10, %r13
+	movq $10, %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r13, 0(%rsi)
+	movq %rbx, 8(%rsi)
+	movq %r12, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -72(%rbp)
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $2, %rdi
+	movq %rdi, 0(%rbx)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq %r13, %rdi
+	movq %rbx, %rsi
+	callq _str__str____init__
+	movq -72(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
+	movq %r13, %rsi
+	callq _print__print_float
+	movq $100, %r13
+	movq $100, %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r13, 0(%rsi)
+	movq %rbx, 8(%rsi)
+	movq %r12, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -48(%rbp)
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $2, %rdi
+	movq %rdi, 0(%rbx)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq %r13, %rdi
+	movq %rbx, %rsi
+	callq _str__str____init__
+	movq -48(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
+	movq %r13, %rsi
+	callq _print__print_float
+	movq $1000, %r13
+	movq $1000, %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rsi
+	movq %r13, 0(%rsi)
+	movq %rbx, 8(%rsi)
+	movq %r12, %rdi
+	callq _tensor__Tensor____getitem____f32
+	movq %xmm0, -56(%rbp)
+	movq $10, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $2, %rdi
+	movq %rdi, 0(%rbx)
+	movq $8, %rsi
+	movq $10, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $9, %rsi
+	movq $0, %rdi
+	movb %dil, (%rbx,%rsi)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %rbx, %rsi
+	callq _str__str____init__
+	movq -56(%rbp), %xmm0
+	cvtss2sd %xmm0, %xmm0
+	movq %r12, %rsi
+	callq _print__print_float
+	movq $0, %r13
+	movq $10, %rdi
+	movq %rdi, -8(%rbp)
+	movq $0, %r12
+	jmp main_L1
+main_L1:
+	movq -8(%rbp), %rdi
+	cmpq %rdi, %r12
+	setl %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne main_L2
+	jmp main_L3
+main_L2:
+	movq %r13, %rbx
+	addq %r12, %rbx
+	movq -24(%rbp), %rdi
+	movq -16(%rbp), %rsi
+	callq _tensor__Tensor__tile_matmul__f32
+	movq %rax, %r14
+	movq -24(%rbp), %rdi
+	movq -16(%rbp), %rsi
+	callq _tensor__Tensor____matmul____f32
+	movq %rax, %r15
+	movq $2, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rbx, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne main_L4
+	jmp main_L5
+main_L3:
 	callq arena_free
 	movq $0, %rax
 	jmp main_epilogue
+main_L4:
+	movq 0(%r14), %rdi
+	callq _eval__evaluate__f32
+	movq 0(%r15), %rdi
+	callq _eval__evaluate__f32
+	jmp main_L6
+main_L5:
+	movq 0(%r15), %rdi
+	callq _eval__evaluate__f32
+	movq 0(%r14), %rdi
+	callq _eval__evaluate__f32
+	jmp main_L6
+main_L6:
+	movq $1, %rdi
+	addq %rdi, %r12
+	jmp main_L1
 main_epilogue:
 	popq %r15
 	popq %r14
@@ -164,7 +502,7 @@ main_epilogue:
 	popq %r12
 	popq %rbx
 	addq $8, %rsp
-	addq $32, %rsp
+	addq $96, %rsp
 	popq %rbp
 	retq
 # origin: runtime
@@ -338,35 +676,6 @@ _data__TensorData__randn_epilogue:
 	popq %rbx
 	addq $8, %rsp
 	addq $16, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_indexing__index_2d:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_indexing__index_2d_L0:
-	movq %rdi, %r9
-	movq %rsi, %r8
-	movq %rdx, %rsi
-	movq %rcx, %rdi
-	imulq %r9, %rsi
-	imulq %r8, %rdi
-	addq %rsi, %rdi
-	movq %rdi, %rax
-	jmp _indexing__index_2d_epilogue
-_indexing__index_2d_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
 	popq %rbp
 	retq
 # origin: runtime
@@ -1987,87 +2296,6 @@ _str__str____init___epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_str__str____getitem__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____getitem___L0:
-	movq %rsi, %rdx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rdx, %rdi
-	movzbq (%rdi,%rsi), %rdi
-	movq %rdi, %rax
-	jmp _str__str____getitem___epilogue
-_str__str____getitem___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_str__str____setitem__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____setitem___L0:
-	movq %rsi, %rcx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rcx, %rdi
-	movb %dl, (%rsi,%rdi)
-	jmp _str__str____setitem___epilogue
-_str__str____setitem___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_str__str____len__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____len___L0:
-	movq 0(%rdi), %rdi
-	movslq 0(%rdi), %rsi
-	movq $1, %rdi
-	movq %rdi, %r11
-	movq %rsi, %rdi
-	subq %r11, %rdi
-	movq %rdi, %rax
-	jmp _str__str____len___epilogue
-_str__str____len___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
 _str__str____eq__:
 	pushq %rbp
 	movq %rsp, %rbp
@@ -2425,7 +2653,7 @@ _str__str____add___epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_tensor__Tensor____init____f32:
+_tensor__Tensor__tile_matmul__f32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -2434,75 +2662,16 @@ _tensor__Tensor____init____f32:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_tensor__Tensor____init____f32_L0:
-	movq %rdi, %rbx
-	movq %rsi, %r14
-	movq %rdx, %r13
-	movq $24, %rdi
-	callq arena_malloc
-	movq %rax, %r12
-	movq %r12, %rdi
-	movq %r14, %rsi
-	movq %r13, %rdx
-	callq _data__TensorData____init____f32
-	movq %r12, %rdi
-	callq _uop__Uop__from_data__f32
-	movq %rax, %rdi
-	movq %rdi, 0(%rbx)
-	movq 0(%rbx), %rdi
-	movq 36(%rdi), %rdi
-	movq %rbx, %rsi
-	callq _list__list__append__class_2_f32
-	movq $0, %rdi
-	movq %rdi, 8(%rbx)
-	jmp _tensor__Tensor____init____f32_epilogue
-_tensor__Tensor____init____f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_tensor__Tensor____print____f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_tensor__Tensor____print____f32_L0:
+_tensor__Tensor__tile_matmul__f32_L0:
 	movq 0(%rdi), %rdi
-	callq _uop__Uop____print____f32
-	jmp _tensor__Tensor____print____f32_epilogue
-_tensor__Tensor____print____f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____len____class_1:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____len____class_1_L0:
-	movslq 8(%rdi), %rdi
+	movq 0(%rsi), %rsi
+	callq _uop__Uop__tile_matmul__f32
+	movq %rax, %rdi
+	callq _tensor__Tensor___init__f32
+	movq %rax, %rdi
 	movq %rdi, %rax
-	jmp _list__list____len____class_1_epilogue
-_list__list____len____class_1_epilogue:
+	jmp _tensor__Tensor__tile_matmul__f32_epilogue
+_tensor__Tensor__tile_matmul__f32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -2512,7 +2681,7 @@ _list__list____len____class_1_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_list__list____getitem____class_1:
+_tensor__Tensor____getitem____f32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -2521,16 +2690,78 @@ _list__list____getitem____class_1:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_list__list____getitem____class_1_L0:
-	movq 0(%rdi), %rdx
+_tensor__Tensor____getitem____f32_L0:
+	movq %rsi, %rbx
+	movq 0(%rdi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r8
+	movq $0, %rdi
+	movslq (%rdi,%rbx), %rcx
 	movq $8, %rdi
+	movslq (%rdi,%rbx), %rdx
+	movslq 16(%r8), %rsi
+	movslq 20(%r8), %rdi
+	imulq %rcx, %rsi
+	imulq %rdx, %rdi
+	addq %rdi, %rsi
+	movq 0(%r8), %rdx
+	movq $4, %rdi
 	imulq %rdi, %rsi
 	movq $8, %rdi
 	addq %rsi, %rdi
-	movq (%rdi,%rdx), %rdi
+	movss (%rdi,%rdx), %xmm0
+	jmp _tensor__Tensor____getitem____f32_epilogue
+_tensor__Tensor____getitem____f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_eval__evaluate__f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_eval__evaluate__f32_L0:
+	movq %rdi, %r12
+	movq 8(%r12), %rdi
+	movslq 8(%rdi), %rdi
+	movq $0, %rsi
+	cmpq %rsi, %rdi
+	setg %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate__f32_L1
+	jmp _eval__evaluate__f32_L2
+_eval__evaluate__f32_L1:
+	movq 8(%r12), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
 	movq %rdi, %rax
-	jmp _list__list____getitem____class_1_epilogue
-_list__list____getitem____class_1_epilogue:
+	jmp _eval__evaluate__f32_epilogue
+_eval__evaluate__f32_L2:
+	jmp _eval__evaluate__f32_L3
+_eval__evaluate__f32_L3:
+	movq %r12, %rdi
+	callq _schedule__schedule__f32
+	movq %rax, %rdi
+	callq _eval__execute__f32
+	movq %rax, %rbx
+	movq 8(%r12), %rdi
+	movq %rbx, %rsi
+	callq _list__list__append__class_3_f32
+	movq %rbx, %rax
+	jmp _eval__evaluate__f32_epilogue
+_eval__evaluate__f32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -2782,6 +3013,47 @@ _data__TensorData____init____f32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
+_tensor__Tensor____init____f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_tensor__Tensor____init____f32_L0:
+	movq %rdi, %rbx
+	movq %rsi, %r14
+	movq %rdx, %r13
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r14, %rsi
+	movq %r13, %rdx
+	callq _data__TensorData____init____f32
+	movq %r12, %rdi
+	callq _uop__Uop__from_data__f32
+	movq %rax, %rdi
+	movq %rdi, 0(%rbx)
+	movq 0(%rbx), %rdi
+	movq 36(%rdi), %rdi
+	movq %rbx, %rsi
+	callq _list__list__append__class_2_f32
+	movq $0, %rdi
+	movq %rdi, 8(%rbx)
+	jmp _tensor__Tensor____init____f32_epilogue
+_tensor__Tensor____init____f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
 _list__list____init____char:
 	pushq %rbp
 	movq %rsp, %rbp
@@ -2808,7 +3080,7 @@ _list__list____init____char_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_list__list____setitem____char:
+_uop__Uop__tile_matmul__f32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -2817,14 +3089,47 @@ _list__list____setitem____char:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_list__list____setitem____char_L0:
-	movq %rsi, %rcx
-	movq 0(%rdi), %rsi
+_uop__Uop__tile_matmul__f32_L0:
+	movq %rdi, %r13
+	movq %rsi, %r12
+	movq 24(%r13), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rbx
+	movq 24(%r12), %rsi
 	movq $8, %rdi
-	addq %rcx, %rdi
-	movb %dl, (%rsi,%rdi)
-	jmp _list__list____setitem____char_epilogue
-_list__list____setitem____char_epilogue:
+	movslq (%rdi,%rsi), %r15
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movl %ebx, 0(%r14)
+	movl %r15d, 8(%r14)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $2, %rdi
+	movq %rdi, 0(%rbx)
+	movq $8, %rdi
+	movq %r13, (%rbx,%rdi)
+	movq $16, %rdi
+	movq %r12, (%rbx,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %rbx, %rsi
+	callq _list__list____init____class_1
+	movq $44, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r12, %rsi
+	movq $7, %rdx
+	movq %r14, %rcx
+	movq $0, %r8
+	callq _uop__Uop____init____f32
+	movq %rbx, %rax
+	jmp _uop__Uop__tile_matmul__f32_epilogue
+_uop__Uop__tile_matmul__f32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -2834,7 +3139,564 @@ _list__list____setitem____char_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_list__list__append__class_2_f32:
+_schedule__schedule__f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $16, %rsp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_schedule__schedule__f32_L0:
+	movq %rdi, %r15
+	movq 16(%r15), %rsi
+	movq $3, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L1
+	jmp _schedule__schedule__f32_L2
+_schedule__schedule__f32_L1:
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, -16(%rbp)
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %r14
+	movq 16(%r14), %rsi
+	movq $4, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 8(%r14), %rdi
+	movslq 8(%rdi), %rdi
+	movq $0, %rsi
+	cmpq %rsi, %rdi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L4
+	jmp _schedule__schedule__f32_L5
+_schedule__schedule__f32_L2:
+	jmp _schedule__schedule__f32_L3
+_schedule__schedule__f32_L3:
+	movq 16(%r15), %rsi
+	movq $17, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L10
+	jmp _schedule__schedule__f32_L11
+_schedule__schedule__f32_L4:
+	movq 0(%r14), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %r12
+	movq 0(%r14), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rbx
+	movq %r15, %rdi
+	movq -16(%rbp), %rsi
+	callq _schedule__same_shape
+	movq %rax, %r13
+	movq %r15, %rdi
+	movq %r14, %rsi
+	callq _schedule__same_shape
+	movq %rax, %rdi
+	cmpq $0, %r13
+	movq %rdi, %r11
+movq $0, %r13
+	cmovne %r11, %r13
+	movq %r15, %rdi
+	movq %r12, %rsi
+	callq _schedule__same_shape
+	movq %rax, %rdi
+	cmpq $0, %r13
+	movq %rdi, %r11
+movq $0, %r13
+	cmovne %r11, %r13
+	movq %r15, %rdi
+	movq %rbx, %rsi
+	callq _schedule__same_shape
+	movq %rax, %rdi
+	cmpq $0, %r13
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L7
+	jmp _schedule__schedule__f32_L8
+_schedule__schedule__f32_L5:
+	jmp _schedule__schedule__f32_L6
+_schedule__schedule__f32_L6:
+	jmp _schedule__schedule__f32_L3
+_schedule__schedule__f32_L7:
+	movq $32, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $3, %rdi
+	movq %rdi, 0(%r13)
+	movq -16(%rbp), %rsi
+	movq $8, %rdi
+	movq %rsi, (%r13,%rdi)
+	movq %r12, %rsi
+	movq $16, %rdi
+	movq %rsi, (%r13,%rdi)
+	movq %rbx, %rsi
+	movq $24, %rdi
+	movq %rsi, (%r13,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $1, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____f32
+	movq %rbx, %rax
+	jmp _schedule__schedule__f32_epilogue
+_schedule__schedule__f32_L8:
+	jmp _schedule__schedule__f32_L9
+_schedule__schedule__f32_L9:
+	jmp _schedule__schedule__f32_L6
+_schedule__schedule__f32_L10:
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rcx
+	movq 16(%rcx), %rsi
+	movq $18, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 8(%rcx), %rdi
+	movslq 8(%rdi), %rdi
+	movq $0, %rsi
+	cmpq %rsi, %rdi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L13
+	jmp _schedule__schedule__f32_L14
+_schedule__schedule__f32_L11:
+	jmp _schedule__schedule__f32_L12
+_schedule__schedule__f32_L12:
+	movq 16(%r15), %rsi
+	movq $2, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L16
+	jmp _schedule__schedule__f32_L17
+_schedule__schedule__f32_L13:
+	movq 0(%rcx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, -8(%rbp)
+	movq 0(%rcx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %r14
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %r13
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rbx
+	movq $40, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq $4, %rdi
+	movq %rdi, 0(%r12)
+	movq -8(%rbp), %rsi
+	movq $8, %rdi
+	movq %rsi, (%r12,%rdi)
+	movq $16, %rdi
+	movq %r14, (%r12,%rdi)
+	movq $24, %rdi
+	movq %r13, (%r12,%rdi)
+	movq $32, %rdi
+	movq %rbx, (%r12,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq %r13, %rdi
+	movq %r12, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $2, %rdx
+	movq %r13, %rcx
+	callq _schedule__KernelPlan____init____f32
+	movq %rbx, %rax
+	jmp _schedule__schedule__f32_epilogue
+_schedule__schedule__f32_L14:
+	jmp _schedule__schedule__f32_L15
+_schedule__schedule__f32_L15:
+	jmp _schedule__schedule__f32_L12
+_schedule__schedule__f32_L16:
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rbx
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %r13
+	movq 16(%rbx), %rsi
+	movq $6, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 8(%rbx), %rdi
+	movslq 8(%rdi), %rdi
+	movq $0, %rsi
+	cmpq %rsi, %rdi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L19
+	jmp _schedule__schedule__f32_L20
+_schedule__schedule__f32_L17:
+	jmp _schedule__schedule__f32_L18
+_schedule__schedule__f32_L18:
+	movq 16(%r15), %rsi
+	movq $6, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L28
+	jmp _schedule__schedule__f32_L29
+_schedule__schedule__f32_L19:
+	movq %r15, %rdi
+	movq %rbx, %rsi
+	callq _schedule__same_shape
+	movq %rax, %r12
+	movq %rbx, %rdi
+	movq %r13, %rsi
+	callq _schedule__same_shape
+	movq %rax, %rdi
+	cmpq $0, %r12
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L22
+	jmp _schedule__schedule__f32_L23
+_schedule__schedule__f32_L20:
+	jmp _schedule__schedule__f32_L21
+_schedule__schedule__f32_L21:
+	jmp _schedule__schedule__f32_L18
+_schedule__schedule__f32_L22:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %rbx
+	movq 24(%r15), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 24(%r15), %rsi
+	movq $8, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdx
+	cmovne %r11, %rdx
+	movq 24(%rbx), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L25
+	jmp _schedule__schedule__f32_L26
+_schedule__schedule__f32_L23:
+	jmp _schedule__schedule__f32_L24
+_schedule__schedule__f32_L24:
+	jmp _schedule__schedule__f32_L21
+_schedule__schedule__f32_L25:
+	movq $32, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $3, %rdi
+	movq %rdi, 0(%r14)
+	movq %r12, %rsi
+	movq $8, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %rbx, %rsi
+	movq $16, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %r13, %rsi
+	movq $24, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r14, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $5, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____f32
+	movq %rbx, %rax
+	jmp _schedule__schedule__f32_epilogue
+_schedule__schedule__f32_L26:
+	jmp _schedule__schedule__f32_L27
+_schedule__schedule__f32_L27:
+	movq $32, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $3, %rdi
+	movq %rdi, 0(%r14)
+	movq %r12, %rsi
+	movq $8, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %rbx, %rsi
+	movq $16, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %r13, %rsi
+	movq $24, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r14, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $3, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____f32
+	movq %rbx, %rax
+	jmp _schedule__schedule__f32_epilogue
+_schedule__schedule__f32_L28:
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %r12
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rbx
+	movq 24(%r15), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 24(%r15), %rsi
+	movq $8, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdx
+	cmovne %r11, %rdx
+	movq 24(%rbx), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__f32_L31
+	jmp _schedule__schedule__f32_L32
+_schedule__schedule__f32_L29:
+	jmp _schedule__schedule__f32_L30
+_schedule__schedule__f32_L30:
+	movq 0(%r15), %r12
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $0, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____f32
+	movq %rbx, %rax
+	jmp _schedule__schedule__f32_epilogue
+_schedule__schedule__f32_L31:
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $2, %rdi
+	movq %rdi, 0(%r13)
+	movq $8, %rdi
+	movq %r12, (%r13,%rdi)
+	movq $16, %rdi
+	movq %rbx, (%r13,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $4, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____f32
+	movq %rbx, %rax
+	jmp _schedule__schedule__f32_epilogue
+_schedule__schedule__f32_L32:
+	jmp _schedule__schedule__f32_L33
+_schedule__schedule__f32_L33:
+	jmp _schedule__schedule__f32_L30
+_schedule__schedule__f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	addq $16, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_eval__execute__f32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -2843,7 +3705,213 @@ _list__list__append__class_2_f32:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_list__list__append__class_2_f32_L0:
+_eval__execute__f32_L0:
+	movq %rdi, %rbx
+	movq 8(%rbx), %rsi
+	movq $1, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__f32_L1
+	jmp _eval__execute__f32_L2
+_eval__execute__f32_L1:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r13
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _data__TensorData__sub_mul__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__f32_epilogue
+_eval__execute__f32_L2:
+	jmp _eval__execute__f32_L3
+_eval__execute__f32_L3:
+	movq 8(%rbx), %rsi
+	movq $2, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__f32_L4
+	jmp _eval__execute__f32_L5
+_eval__execute__f32_L4:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r13
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r14
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $32, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rcx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	movq %r14, %rdx
+	callq _data__TensorData__where_gt__f32_f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__f32_epilogue
+_eval__execute__f32_L5:
+	jmp _eval__execute__f32_L6
+_eval__execute__f32_L6:
+	movq 8(%rbx), %rsi
+	movq $3, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__f32_L7
+	jmp _eval__execute__f32_L8
+_eval__execute__f32_L7:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r13
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _data__TensorData__add_matmul__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__f32_epilogue
+_eval__execute__f32_L8:
+	jmp _eval__execute__f32_L9
+_eval__execute__f32_L9:
+	movq 8(%rbx), %rsi
+	movq $5, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__f32_L10
+	jmp _eval__execute__f32_L11
+_eval__execute__f32_L10:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r13
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _data__TensorData__add_tile_matmul__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__f32_epilogue
+_eval__execute__f32_L11:
+	jmp _eval__execute__f32_L12
+_eval__execute__f32_L12:
+	movq 8(%rbx), %rsi
+	movq $4, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__f32_L13
+	jmp _eval__execute__f32_L14
+_eval__execute__f32_L13:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData__tile_matmul__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__f32_epilogue
+_eval__execute__f32_L14:
+	jmp _eval__execute__f32_L15
+_eval__execute__f32_L15:
+	movq 0(%rbx), %rdi
+	callq _eval__evaluate_uncached__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__f32_epilogue
+_eval__execute__f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_list__list__append__class_3_f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_list__list__append__class_3_f32_L0:
 	movq %rdi, %r12
 	movq %rsi, %rbx
 	movslq 8(%r12), %rsi
@@ -2853,15 +3921,15 @@ _list__list__append__class_2_f32_L0:
 	sete %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _list__list__append__class_2_f32_L1
-	jmp _list__list__append__class_2_f32_L2
-_list__list__append__class_2_f32_L1:
+	jne _list__list__append__class_3_f32_L1
+	jmp _list__list__append__class_3_f32_L2
+_list__list__append__class_3_f32_L1:
 	movq %r12, %rdi
-	callq _list__list___grow__class_2_f32
-	jmp _list__list__append__class_2_f32_L3
-_list__list__append__class_2_f32_L2:
-	jmp _list__list__append__class_2_f32_L3
-_list__list__append__class_2_f32_L3:
+	callq _list__list___grow__class_3_f32
+	jmp _list__list__append__class_3_f32_L3
+_list__list__append__class_3_f32_L2:
+	jmp _list__list__append__class_3_f32_L3
+_list__list__append__class_3_f32_L3:
 	movslq 8(%r12), %rsi
 	movq 0(%r12), %rdx
 	movq $8, %rdi
@@ -2873,34 +3941,8 @@ _list__list__append__class_2_f32_L3:
 	movq $1, %rdi
 	addq %rsi, %rdi
 	movl %edi, 8(%r12)
-	jmp _list__list__append__class_2_f32_epilogue
-_list__list__append__class_2_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_uop__Uop____print____f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_uop__Uop____print____f32_L0:
-	movq %rsi, %rbx
-	callq _eval__evaluate__f32
-	movq %rax, %rdi
-	movq %rbx, %rsi
-	callq _data__TensorData____print____f32
-	jmp _uop__Uop____print____f32_epilogue
-_uop__Uop____print____f32_epilogue:
+	jmp _list__list__append__class_3_f32_epilogue
+_list__list__append__class_3_f32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -2924,9 +3966,9 @@ _dict__dict___grow__class_1_bool_L0:
 	movq %rdi, %r15
 	movq 0(%r15), %r14
 	movq 8(%r15), %rdi
-	movq %rdi, -16(%rbp)
-	movq 16(%r15), %rdi
 	movq %rdi, -8(%rbp)
+	movq 16(%r15), %rdi
+	movq %rdi, -16(%rbp)
 	movslq 0(%r14), %rbx
 	movq $2, %rdi
 	movq %rbx, %rsi
@@ -2996,7 +4038,7 @@ _dict__dict___grow__class_1_bool_L5:
 	movq $8, %rdi
 	movq %rdx, %rsi
 	addq %rdi, %rsi
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movzbq (%rsi,%rdi), %rdi
 	cmpq $0, %rdi
 	jne _dict__dict___grow__class_1_bool_L7
@@ -3007,7 +4049,7 @@ _dict__dict___grow__class_1_bool_L7:
 	movq $8, %rdi
 	movq %rdx, %rsi
 	addq %rdi, %rsi
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movzbq (%rsi,%rdi), %rcx
 	movq $8, %rdi
 	movq %rdx, %rsi
@@ -3230,9 +4272,9 @@ _uop__Uop____init____f32:
 	pushq %r15
 _uop__Uop____init____f32_L0:
 	movq %rdi, %rbx
-	movq %rdx, %r13
-	movq %rcx, %rdi
+	movq %rdx, %rdi
 	movq %rdi, -8(%rbp)
+	movq %rcx, %r13
 	movq %r8, %r12
 	movq %rsi, 0(%rbx)
 	movq $8, %rdi
@@ -3247,9 +4289,9 @@ _uop__Uop____init____f32_L0:
 	movq %r14, %rsi
 	callq _list__list____init____class_3_f32
 	movq %r15, 8(%rbx)
-	movq %r13, 16(%rbx)
 	movq -8(%rbp), %rdi
-	movq %rdi, 24(%rbx)
+	movq %rdi, 16(%rbx)
+	movq %r13, 24(%rbx)
 	movl %r12d, 32(%rbx)
 	movq $8, %rdi
 	callq arena_malloc
@@ -3275,7 +4317,7 @@ _uop__Uop____init____f32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_list__list__append__class_3_f32:
+_list__list__append__class_2_f32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -3284,7 +4326,7 @@ _list__list__append__class_3_f32:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_list__list__append__class_3_f32_L0:
+_list__list__append__class_2_f32_L0:
 	movq %rdi, %r12
 	movq %rsi, %rbx
 	movslq 8(%r12), %rsi
@@ -3294,15 +4336,15 @@ _list__list__append__class_3_f32_L0:
 	sete %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _list__list__append__class_3_f32_L1
-	jmp _list__list__append__class_3_f32_L2
-_list__list__append__class_3_f32_L1:
+	jne _list__list__append__class_2_f32_L1
+	jmp _list__list__append__class_2_f32_L2
+_list__list__append__class_2_f32_L1:
 	movq %r12, %rdi
-	callq _list__list___grow__class_3_f32
-	jmp _list__list__append__class_3_f32_L3
-_list__list__append__class_3_f32_L2:
-	jmp _list__list__append__class_3_f32_L3
-_list__list__append__class_3_f32_L3:
+	callq _list__list___grow__class_2_f32
+	jmp _list__list__append__class_2_f32_L3
+_list__list__append__class_2_f32_L2:
+	jmp _list__list__append__class_2_f32_L3
+_list__list__append__class_2_f32_L3:
 	movslq 8(%r12), %rsi
 	movq 0(%r12), %rdx
 	movq $8, %rdi
@@ -3314,876 +4356,8 @@ _list__list__append__class_3_f32_L3:
 	movq $1, %rdi
 	addq %rsi, %rdi
 	movl %edi, 8(%r12)
-	jmp _list__list__append__class_3_f32_epilogue
-_list__list__append__class_3_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list___grow__class_2_f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list___grow__class_2_f32_L0:
-	movq %rdi, %rbx
-	movq 0(%rbx), %rdi
-	movslq 0(%rdi), %rsi
-	movq $8, %rdi
-	cmpq %rdi, %rsi
-	setl %r11b
-	movzbq %r11b, %rdx
-	movq 0(%rbx), %rdi
-	movslq 0(%rdi), %rsi
-	movq $2, %rdi
-	imulq %rsi, %rdi
-	cmpq $0, %rdx
-movq $8, %r11
-	movq %rdi, %r12
-	cmovne %r11, %r12
-	movq $8, %rdi
-	movq %r12, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	callq arena_malloc
-	movq %rax, %r8
-	movq %r12, 0(%r8)
-	movslq 8(%rbx), %r9
-	movq $0, %rcx
-	movq $0, %rdx
-	jmp _list__list___grow__class_2_f32_L1
-_list__list___grow__class_2_f32_L1:
-	cmpq %r9, %rdx
-	setl %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _list__list___grow__class_2_f32_L2
-	jmp _list__list___grow__class_2_f32_L3
-_list__list___grow__class_2_f32_L2:
-	movq %rcx, %r10
-	addq %rdx, %r10
-	movq 0(%rbx), %rax
-	movq $8, %rdi
-	movq %r10, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq (%rdi,%rax), %rax
-	movq $8, %rdi
-	movq %r10, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq %rax, (%r8,%rdi)
-	movq $1, %rdi
-	addq %rdi, %rdx
-	jmp _list__list___grow__class_2_f32_L1
-_list__list___grow__class_2_f32_L3:
-	movq %r8, 0(%rbx)
-	jmp _list__list___grow__class_2_f32_epilogue
-_list__list___grow__class_2_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_eval__evaluate__f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_eval__evaluate__f32_L0:
-	movq %rdi, %r12
-	movq 8(%r12), %rdi
-	movslq 8(%rdi), %rdi
-	movq $0, %rsi
-	cmpq %rsi, %rdi
-	setg %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate__f32_L1
-	jmp _eval__evaluate__f32_L2
-_eval__evaluate__f32_L1:
-	movq 8(%r12), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate__f32_epilogue
-_eval__evaluate__f32_L2:
-	jmp _eval__evaluate__f32_L3
-_eval__evaluate__f32_L3:
-	movq %r12, %rdi
-	callq _schedule__schedule__f32
-	movq %rax, %rdi
-	callq _eval__execute__f32
-	movq %rax, %rbx
-	movq 8(%r12), %rdi
-	movq %rbx, %rsi
-	callq _list__list__append__class_3_f32
-	movq %rbx, %rax
-	jmp _eval__evaluate__f32_epilogue
-_eval__evaluate__f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_data__TensorData____print____f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $64, %rsp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_data__TensorData____print____f32_L0:
-	movq %rdi, %rbx
-	movq %rsi, %rdi
-	movq %rdi, -48(%rbp)
-	movslq 8(%rbx), %rsi
-	movq $0, %rdi
-	movq %rdi, -40(%rbp)
-	movq %rsi, -32(%rbp)
-	movq $0, %r12
-	jmp _data__TensorData____print____f32_L1
-_data__TensorData____print____f32_L1:
-	movq -32(%rbp), %rdi
-	cmpq %rdi, %r12
-	setl %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _data__TensorData____print____f32_L2
-	jmp _data__TensorData____print____f32_L3
-_data__TensorData____print____f32_L2:
-	movq -40(%rbp), %rdi
-	addq %r12, %rdi
-	movq %rdi, -24(%rbp)
-	movslq 12(%rbx), %rsi
-	movq $0, %rdi
-	movq %rdi, -16(%rbp)
-	movq %rsi, -8(%rbp)
-	movq $0, %r13
-	jmp _data__TensorData____print____f32_L4
-_data__TensorData____print____f32_L3:
-	movq $9, %rdi
-	callq arena_malloc
-	movq %rax, %r12
-	movq $1, %rdi
-	movq %rdi, 0(%r12)
-	movq $8, %rsi
-	movq $0, %rdi
-	movb %dil, (%r12,%rsi)
-	movq $8, %rdi
-	callq arena_malloc
-	movq %rax, %rbx
-	movq %rbx, %rdi
-	movq %r12, %rsi
-	callq _str__str____init__
-	movq -48(%rbp), %rdi
-	movq %rbx, %rsi
-	callq _str__str____print__
-	jmp _data__TensorData____print____f32_epilogue
-_data__TensorData____print____f32_L4:
-	movq -8(%rbp), %rdi
-	cmpq %rdi, %r13
-	setl %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _data__TensorData____print____f32_L5
-	jmp _data__TensorData____print____f32_L6
-_data__TensorData____print____f32_L5:
-	movq -16(%rbp), %rdi
-	movq %rdi, %r14
-	addq %r13, %r14
-	movq $16, %rdi
-	callq arena_malloc
-	movq %rax, %rsi
-	movq -24(%rbp), %rdi
-	movl %edi, 0(%rsi)
-	movl %r14d, 8(%rsi)
-	movq $0, %rdi
-	movslq (%rdi,%rsi), %rcx
-	movq $8, %rdi
-	movslq (%rdi,%rsi), %rdx
-	movslq 16(%rbx), %rsi
-	movslq 20(%rbx), %rdi
-	imulq %rcx, %rsi
-	imulq %rdx, %rdi
-	addq %rdi, %rsi
-	movq 0(%rbx), %rdx
-	movq $4, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movss (%rdi,%rdx), %xmm0
-	movq %xmm0, -56(%rbp)
-	movq $10, %rdi
-	callq arena_malloc
-	movq %rax, %r14
-	movq $2, %rdi
-	movq %rdi, 0(%r14)
-	movq $8, %rsi
-	movq $32, %rdi
-	movb %dil, (%r14,%rsi)
-	movq $9, %rsi
-	movq $0, %rdi
-	movb %dil, (%r14,%rsi)
-	movq $8, %rdi
-	callq arena_malloc
-	movq %rax, %r15
-	movq %r15, %rdi
-	movq %r14, %rsi
-	callq _str__str____init__
-	movq -56(%rbp), %xmm0
-	cvtss2sd %xmm0, %xmm0
-	movq %r15, %rsi
-	callq _print__print_float
-	movq $1, %rdi
-	addq %rdi, %r13
-	jmp _data__TensorData____print____f32_L4
-_data__TensorData____print____f32_L6:
-	movq $1, %rdi
-	addq %rdi, %r12
-	jmp _data__TensorData____print____f32_L1
-_data__TensorData____print____f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	addq $64, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____init____class_3_f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____init____class_3_f32_L0:
-	movq %rdi, %rdx
-	movq %rsi, %rdi
-	movq %rdi, 0(%rdx)
-	movslq 0(%rdi), %rdi
-	movl %edi, 8(%rdx)
-	jmp _list__list____init____class_3_f32_epilogue
-_list__list____init____class_3_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____init____class_2_f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____init____class_2_f32_L0:
-	movq %rdi, %rdx
-	movq %rsi, %rdi
-	movq %rdi, 0(%rdx)
-	movslq 0(%rdi), %rdi
-	movl %edi, 8(%rdx)
-	jmp _list__list____init____class_2_f32_epilogue
-_list__list____init____class_2_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list___grow__class_3_f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list___grow__class_3_f32_L0:
-	movq %rdi, %rbx
-	movq 0(%rbx), %rdi
-	movslq 0(%rdi), %rsi
-	movq $8, %rdi
-	cmpq %rdi, %rsi
-	setl %r11b
-	movzbq %r11b, %rdx
-	movq 0(%rbx), %rdi
-	movslq 0(%rdi), %rsi
-	movq $2, %rdi
-	imulq %rsi, %rdi
-	cmpq $0, %rdx
-movq $8, %r11
-	movq %rdi, %r12
-	cmovne %r11, %r12
-	movq $8, %rdi
-	movq %r12, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	callq arena_malloc
-	movq %rax, %r8
-	movq %r12, 0(%r8)
-	movslq 8(%rbx), %r9
-	movq $0, %rcx
-	movq $0, %rdx
-	jmp _list__list___grow__class_3_f32_L1
-_list__list___grow__class_3_f32_L1:
-	cmpq %r9, %rdx
-	setl %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _list__list___grow__class_3_f32_L2
-	jmp _list__list___grow__class_3_f32_L3
-_list__list___grow__class_3_f32_L2:
-	movq %rcx, %r10
-	addq %rdx, %r10
-	movq 0(%rbx), %rax
-	movq $8, %rdi
-	movq %r10, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq (%rdi,%rax), %rax
-	movq $8, %rdi
-	movq %r10, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq %rax, (%r8,%rdi)
-	movq $1, %rdi
-	addq %rdi, %rdx
-	jmp _list__list___grow__class_3_f32_L1
-_list__list___grow__class_3_f32_L3:
-	movq %r8, 0(%rbx)
-	jmp _list__list___grow__class_3_f32_epilogue
-_list__list___grow__class_3_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____len____class_3_f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____len____class_3_f32_L0:
-	movslq 8(%rdi), %rdi
-	movq %rdi, %rax
-	jmp _list__list____len____class_3_f32_epilogue
-_list__list____len____class_3_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____getitem____class_3_f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____getitem____class_3_f32_L0:
-	movq 0(%rdi), %rdx
-	movq $8, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq (%rdi,%rdx), %rdi
-	movq %rdi, %rax
-	jmp _list__list____getitem____class_3_f32_epilogue
-_list__list____getitem____class_3_f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_schedule__schedule__f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $16, %rsp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_schedule__schedule__f32_L0:
-	movq %rdi, %r15
-	movq 16(%r15), %rsi
-	movq $3, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _schedule__schedule__f32_L1
-	jmp _schedule__schedule__f32_L2
-_schedule__schedule__f32_L1:
-	movq 0(%r15), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq %rdi, -16(%rbp)
-	movq 0(%r15), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq %rdi, %r14
-	movq 16(%r14), %rsi
-	movq $4, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdx
-	movq 8(%r14), %rdi
-	movslq 8(%rdi), %rdi
-	movq $0, %rsi
-	cmpq %rsi, %rdi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdx
-	movq %rdi, %r11
-movq $0, %rdi
-	cmovne %r11, %rdi
-	cmpq $0, %rdi
-	jne _schedule__schedule__f32_L4
-	jmp _schedule__schedule__f32_L5
-_schedule__schedule__f32_L2:
-	jmp _schedule__schedule__f32_L3
-_schedule__schedule__f32_L3:
-	movq 16(%r15), %rsi
-	movq $14, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _schedule__schedule__f32_L10
-	jmp _schedule__schedule__f32_L11
-_schedule__schedule__f32_L4:
-	movq 0(%r14), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %r12
-	movq 0(%r14), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rbx
-	movq %r15, %rdi
-	movq -16(%rbp), %rsi
-	callq _schedule__same_shape
-	movq %rax, %r13
-	movq %r15, %rdi
-	movq %r14, %rsi
-	callq _schedule__same_shape
-	movq %rax, %rdi
-	cmpq $0, %r13
-	movq %rdi, %r11
-movq $0, %r13
-	cmovne %r11, %r13
-	movq %r15, %rdi
-	movq %r12, %rsi
-	callq _schedule__same_shape
-	movq %rax, %rdi
-	cmpq $0, %r13
-	movq %rdi, %r11
-movq $0, %r13
-	cmovne %r11, %r13
-	movq %r15, %rdi
-	movq %rbx, %rsi
-	callq _schedule__same_shape
-	movq %rax, %rdi
-	cmpq $0, %r13
-	movq %rdi, %r11
-movq $0, %rdi
-	cmovne %r11, %rdi
-	cmpq $0, %rdi
-	jne _schedule__schedule__f32_L7
-	jmp _schedule__schedule__f32_L8
-_schedule__schedule__f32_L5:
-	jmp _schedule__schedule__f32_L6
-_schedule__schedule__f32_L6:
-	jmp _schedule__schedule__f32_L3
-_schedule__schedule__f32_L7:
-	movq $32, %rdi
-	callq arena_malloc
-	movq %rax, %r13
-	movq $3, %rdi
-	movq %rdi, 0(%r13)
-	movq -16(%rbp), %rsi
-	movq $8, %rdi
-	movq %rsi, (%r13,%rdi)
-	movq %r12, %rsi
-	movq $16, %rdi
-	movq %rsi, (%r13,%rdi)
-	movq %rbx, %rsi
-	movq $24, %rdi
-	movq %rsi, (%r13,%rdi)
-	movq $12, %rdi
-	callq arena_malloc
-	movq %rax, %r12
-	movq %r12, %rdi
-	movq %r13, %rsi
-	callq _list__list____init____class_1
-	movq $16, %rdi
-	callq arena_malloc
-	movq %rax, %rbx
-	movq %rbx, %rdi
-	movq %r15, %rsi
-	movq %r12, %rdx
-	callq _schedule__KernelPlan____init____f32
-	movq %rbx, %rax
-	jmp _schedule__schedule__f32_epilogue
-_schedule__schedule__f32_L8:
-	jmp _schedule__schedule__f32_L9
-_schedule__schedule__f32_L9:
-	jmp _schedule__schedule__f32_L6
-_schedule__schedule__f32_L10:
-	movq 0(%r15), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rcx
-	movq 16(%rcx), %rsi
-	movq $15, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdx
-	movq 8(%rcx), %rdi
-	movslq 8(%rdi), %rdi
-	movq $0, %rsi
-	cmpq %rsi, %rdi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdx
-	movq %rdi, %r11
-movq $0, %rdi
-	cmovne %r11, %rdi
-	cmpq $0, %rdi
-	jne _schedule__schedule__f32_L13
-	jmp _schedule__schedule__f32_L14
-_schedule__schedule__f32_L11:
-	jmp _schedule__schedule__f32_L12
-_schedule__schedule__f32_L12:
-	movq 0(%r15), %r12
-	movq $16, %rdi
-	callq arena_malloc
-	movq %rax, %rbx
-	movq %rbx, %rdi
-	movq %r15, %rsi
-	movq %r12, %rdx
-	callq _schedule__KernelPlan____init____f32
-	movq %rbx, %rax
-	jmp _schedule__schedule__f32_epilogue
-_schedule__schedule__f32_L13:
-	movq 0(%rcx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq %rdi, -8(%rbp)
-	movq 0(%rcx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %r14
-	movq 0(%r15), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %r13
-	movq 0(%r15), %rdi
-	movq 0(%rdi), %rsi
-	movq $24, %rdi
-	movq (%rdi,%rsi), %rbx
-	movq $40, %rdi
-	callq arena_malloc
-	movq %rax, %r12
-	movq $4, %rdi
-	movq %rdi, 0(%r12)
-	movq -8(%rbp), %rsi
-	movq $8, %rdi
-	movq %rsi, (%r12,%rdi)
-	movq $16, %rdi
-	movq %r14, (%r12,%rdi)
-	movq $24, %rdi
-	movq %r13, (%r12,%rdi)
-	movq $32, %rdi
-	movq %rbx, (%r12,%rdi)
-	movq $12, %rdi
-	callq arena_malloc
-	movq %rax, %r13
-	movq %r13, %rdi
-	movq %r12, %rsi
-	callq _list__list____init____class_1
-	movq $16, %rdi
-	callq arena_malloc
-	movq %rax, %rbx
-	movq %rbx, %rdi
-	movq %r15, %rsi
-	movq %r13, %rdx
-	callq _schedule__KernelPlan____init____f32
-	movq %rbx, %rax
-	jmp _schedule__schedule__f32_epilogue
-_schedule__schedule__f32_L14:
-	jmp _schedule__schedule__f32_L15
-_schedule__schedule__f32_L15:
-	jmp _schedule__schedule__f32_L12
-_schedule__schedule__f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	addq $16, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_eval__execute__f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_eval__execute__f32_L0:
-	movq %rdi, %rbx
-	movq 0(%rbx), %rdx
-	movq 16(%rdx), %rsi
-	movq $3, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rcx
-	movq 8(%rbx), %rdi
-	movslq 8(%rdi), %rdi
-	movq $3, %rsi
-	cmpq %rsi, %rdi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rcx
-	movq %rdi, %r11
-movq $0, %rdi
-	cmovne %r11, %rdi
-	cmpq $0, %rdi
-	jne _eval__execute__f32_L1
-	jmp _eval__execute__f32_L2
-_eval__execute__f32_L1:
-	movq 0(%rdx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq 16(%rdi), %rsi
-	movq $4, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__execute__f32_L4
-	jmp _eval__execute__f32_L5
-_eval__execute__f32_L2:
-	jmp _eval__execute__f32_L3
-_eval__execute__f32_L3:
-	movq 16(%rdx), %rsi
-	movq $14, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rcx
-	movq 8(%rbx), %rdi
-	movslq 8(%rdi), %rdi
-	movq $4, %rsi
-	cmpq %rsi, %rdi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rcx
-	movq %rdi, %r11
-movq $0, %rdi
-	cmovne %r11, %rdi
-	cmpq $0, %rdi
-	jne _eval__execute__f32_L7
-	jmp _eval__execute__f32_L8
-_eval__execute__f32_L4:
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r13
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $24, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdx
-	movq %r12, %rdi
-	movq %r13, %rsi
-	callq _data__TensorData__sub_mul__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__execute__f32_epilogue
-_eval__execute__f32_L5:
-	jmp _eval__execute__f32_L6
-_eval__execute__f32_L6:
-	jmp _eval__execute__f32_L3
-_eval__execute__f32_L7:
-	movq 0(%rdx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq 16(%rdi), %rsi
-	movq $15, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__execute__f32_L10
-	jmp _eval__execute__f32_L11
-_eval__execute__f32_L8:
-	jmp _eval__execute__f32_L9
-_eval__execute__f32_L9:
-	movq %rdx, %rdi
-	callq _eval__evaluate_uncached__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__execute__f32_epilogue
-_eval__execute__f32_L10:
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r13
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $24, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r14
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $32, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rcx
-	movq %r12, %rdi
-	movq %r13, %rsi
-	movq %r14, %rdx
-	callq _data__TensorData__where_gt__f32_f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__execute__f32_epilogue
-_eval__execute__f32_L11:
-	jmp _eval__execute__f32_L12
-_eval__execute__f32_L12:
-	jmp _eval__execute__f32_L9
-_eval__execute__f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_data__TensorData____getitem____f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_data__TensorData____getitem____f32_L0:
-	movq %rdi, %r8
-	movq $0, %rdi
-	movslq (%rdi,%rsi), %rcx
-	movq $8, %rdi
-	movslq (%rdi,%rsi), %rdx
-	movslq 16(%r8), %rsi
-	movslq 20(%r8), %rdi
-	imulq %rcx, %rsi
-	imulq %rdx, %rdi
-	addq %rdi, %rsi
-	movq 0(%r8), %rdx
-	movq $4, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movss (%rdi,%rdx), %xmm0
-	jmp _data__TensorData____getitem____f32_epilogue
-_data__TensorData____getitem____f32_epilogue:
+	jmp _list__list__append__class_2_f32_epilogue
+_list__list__append__class_2_f32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -4229,35 +4403,15 @@ _schedule__KernelPlan____init____f32:
 	pushq %r14
 	pushq %r15
 _schedule__KernelPlan____init____f32_L0:
-	movq %rdi, %rcx
-	movq %rdx, %rdi
-	movq %rsi, 0(%rcx)
-	movq %rdi, 8(%rcx)
+	movq %rdi, %r9
+	movq %rsi, %r8
+	movq %rdx, %rsi
+	movq %rcx, %rdi
+	movq %r8, 0(%r9)
+	movq %rsi, 8(%r9)
+	movq %rdi, 16(%r9)
 	jmp _schedule__KernelPlan____init____f32_epilogue
 _schedule__KernelPlan____init____f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____len____class_3_bool:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____len____class_3_bool_L0:
-	movslq 8(%rdi), %rdi
-	movq %rdi, %rax
-	jmp _list__list____len____class_3_bool_epilogue
-_list__list____len____class_3_bool_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -4298,9 +4452,9 @@ _data__TensorData__sub_mul__f32_L0:
 	movq %rax, %rdi
 	movq %rdi, -24(%rbp)
 	movq -8(%rbp), %rdi
-	movslq 8(%rdi), %r13
+	movslq 12(%rdi), %r13
 	movq -8(%rbp), %rdi
-	movslq 12(%rdi), %r12
+	movslq 8(%rdi), %r12
 	movq $1, %rbx
 	movq $24, %rdi
 	callq arena_malloc
@@ -4447,6 +4601,7 @@ _data__TensorData__sub_mul__f32_L0:
 	movq %rbx, %rdi
 	movq $4, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -4459,536 +4614,6 @@ _data__TensorData__sub_mul__f32_epilogue:
 	popq %rbx
 	addq $8, %rsp
 	addq $48, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_eval__evaluate_uncached__f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_eval__evaluate_uncached__f32_L0:
-	movq %rdi, %rbx
-	movq 16(%rbx), %rsi
-	movq $0, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L1
-	jmp _eval__evaluate_uncached__f32_L2
-_eval__evaluate_uncached__f32_L1:
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L2:
-	movq 16(%rbx), %rsi
-	movq $2, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L4
-	jmp _eval__evaluate_uncached__f32_L5
-_eval__evaluate_uncached__f32_L3:
-_eval__evaluate_uncached__f32_L4:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____add____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L5:
-	movq 16(%rbx), %rsi
-	movq $3, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L7
-	jmp _eval__evaluate_uncached__f32_L8
-_eval__evaluate_uncached__f32_L6:
-	jmp _eval__evaluate_uncached__f32_L3
-_eval__evaluate_uncached__f32_L7:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____sub____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L8:
-	movq 16(%rbx), %rsi
-	movq $4, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L10
-	jmp _eval__evaluate_uncached__f32_L11
-_eval__evaluate_uncached__f32_L9:
-	jmp _eval__evaluate_uncached__f32_L6
-_eval__evaluate_uncached__f32_L10:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____mul____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L11:
-	movq 16(%rbx), %rsi
-	movq $5, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L13
-	jmp _eval__evaluate_uncached__f32_L14
-_eval__evaluate_uncached__f32_L12:
-	jmp _eval__evaluate_uncached__f32_L9
-_eval__evaluate_uncached__f32_L13:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____truediv____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L14:
-	movq 16(%rbx), %rsi
-	movq $6, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L16
-	jmp _eval__evaluate_uncached__f32_L17
-_eval__evaluate_uncached__f32_L15:
-	jmp _eval__evaluate_uncached__f32_L12
-_eval__evaluate_uncached__f32_L16:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____matmul____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L17:
-	movq 16(%rbx), %rsi
-	movq $14, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L19
-	jmp _eval__evaluate_uncached__f32_L20
-_eval__evaluate_uncached__f32_L18:
-	jmp _eval__evaluate_uncached__f32_L15
-_eval__evaluate_uncached__f32_L19:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r13
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $24, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdx
-	movq %r12, %rdi
-	movq %r13, %rsi
-	callq _data__TensorData__where__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L20:
-	movq 16(%rbx), %rsi
-	movq $15, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L22
-	jmp _eval__evaluate_uncached__f32_L23
-_eval__evaluate_uncached__f32_L21:
-	jmp _eval__evaluate_uncached__f32_L18
-_eval__evaluate_uncached__f32_L22:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____gt____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L23:
-	movq 16(%rbx), %rsi
-	movq $16, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L25
-	jmp _eval__evaluate_uncached__f32_L26
-_eval__evaluate_uncached__f32_L24:
-	jmp _eval__evaluate_uncached__f32_L21
-_eval__evaluate_uncached__f32_L25:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____ge____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L26:
-	movq 16(%rbx), %rsi
-	movq $17, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L28
-	jmp _eval__evaluate_uncached__f32_L29
-_eval__evaluate_uncached__f32_L27:
-	jmp _eval__evaluate_uncached__f32_L24
-_eval__evaluate_uncached__f32_L28:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____lt____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L29:
-	movq 16(%rbx), %rsi
-	movq $18, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L31
-	jmp _eval__evaluate_uncached__f32_L32
-_eval__evaluate_uncached__f32_L30:
-	jmp _eval__evaluate_uncached__f32_L27
-_eval__evaluate_uncached__f32_L31:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____le____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L32:
-	movq 16(%rbx), %rsi
-	movq $19, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L34
-	jmp _eval__evaluate_uncached__f32_L35
-_eval__evaluate_uncached__f32_L33:
-	jmp _eval__evaluate_uncached__f32_L30
-_eval__evaluate_uncached__f32_L34:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____eq____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L35:
-	movq 16(%rbx), %rsi
-	movq $20, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L37
-	jmp _eval__evaluate_uncached__f32_L38
-_eval__evaluate_uncached__f32_L36:
-	jmp _eval__evaluate_uncached__f32_L33
-_eval__evaluate_uncached__f32_L37:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____ne____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L38:
-	movq 16(%rbx), %rsi
-	movq $7, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L40
-	jmp _eval__evaluate_uncached__f32_L41
-_eval__evaluate_uncached__f32_L39:
-	jmp _eval__evaluate_uncached__f32_L36
-_eval__evaluate_uncached__f32_L40:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdi
-	callq _data__TensorData__exp__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L41:
-	movq 16(%rbx), %rsi
-	movq $8, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L43
-	jmp _eval__evaluate_uncached__f32_L44
-_eval__evaluate_uncached__f32_L42:
-	jmp _eval__evaluate_uncached__f32_L39
-_eval__evaluate_uncached__f32_L43:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdi
-	movslq 32(%rbx), %rsi
-	callq _data__TensorData__sum__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L44:
-	movq 16(%rbx), %rsi
-	movq $9, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L46
-	jmp _eval__evaluate_uncached__f32_L47
-_eval__evaluate_uncached__f32_L45:
-	jmp _eval__evaluate_uncached__f32_L42
-_eval__evaluate_uncached__f32_L46:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdi
-	movslq 32(%rbx), %rsi
-	callq _data__TensorData__max__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L47:
-	movq 16(%rbx), %rsi
-	movq $10, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L49
-	jmp _eval__evaluate_uncached__f32_L50
-_eval__evaluate_uncached__f32_L48:
-	jmp _eval__evaluate_uncached__f32_L45
-_eval__evaluate_uncached__f32_L49:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdi
-	movslq 32(%rbx), %rsi
-	callq _data__TensorData__argmax__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L50:
-	movq 16(%rbx), %rsi
-	movq $12, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L52
-	jmp _eval__evaluate_uncached__f32_L53
-_eval__evaluate_uncached__f32_L51:
-	jmp _eval__evaluate_uncached__f32_L48
-_eval__evaluate_uncached__f32_L52:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdi
-	movq 24(%rbx), %rsi
-	callq _data__TensorData__broadcast_to__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L53:
-	movq 16(%rbx), %rsi
-	movq $13, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__f32_L55
-	jmp _eval__evaluate_uncached__f32_L56
-_eval__evaluate_uncached__f32_L54:
-	jmp _eval__evaluate_uncached__f32_L51
-_eval__evaluate_uncached__f32_L55:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rdi
-	callq _data__TensorData__transpose__f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__f32_epilogue
-_eval__evaluate_uncached__f32_L56:
-	jmp _eval__evaluate_uncached__f32_L57
-_eval__evaluate_uncached__f32_L57:
-	jmp _eval__evaluate_uncached__f32_L54
-_eval__evaluate_uncached__f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
 	popq %rbp
 	retq
 # origin: runtime
@@ -5209,6 +4834,7 @@ _data__TensorData__where_gt__f32_f32_L0:
 	movq %rbx, %rdi
 	movq $5, %rsi
 	movq -32(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -48(%rbp), %rdi
 	movq %rdi, %rax
@@ -5224,7 +4850,606 @@ _data__TensorData__where_gt__f32_f32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_data__TensorData__load__f32:
+_data__TensorData__add_matmul__f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $48, %rsp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_data__TensorData__add_matmul__f32_L0:
+	movq %rdi, -8(%rbp)
+	movq %rsi, %rdi
+	movq %rdi, -16(%rbp)
+	movq %rdx, %rdi
+	movq %rdi, -32(%rbp)
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movl %r12d, 0(%rdi)
+	movl %ebx, 8(%rdi)
+	movl $0, %r11d
+	movd %r11d, %xmm1
+	callq _data__TensorData__empty__f32
+	movq %rax, %rdi
+	movq %rdi, -40(%rbp)
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %r13
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
+	movl %r13d, 0(%rdi)
+	movq -24(%rbp), %rdi
+	movl %r12d, 8(%rdi)
+	movq -24(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r15
+	movq $24, %rdi
+	movq %rdi, 0(%r15)
+	movq $1, %rdi
+	movq %rdi, 8(%r15)
+	movq %rbx, 16(%r15)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $24, %rdi
+	movq %rdi, 0(%r14)
+	movq $1, %rdi
+	movq %rdi, 8(%r14)
+	movq %rbx, 16(%r14)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $24, %rdi
+	movq %rdi, 0(%r13)
+	movq $1, %rdi
+	movq %rdi, 8(%r13)
+	movq %rbx, 16(%r13)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq $24, %rdi
+	movq %rdi, 0(%r12)
+	movq $1, %rdi
+	movq %rdi, 8(%r12)
+	movq %rbx, 16(%r12)
+	movq $96, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq -40(%rbp), %rdi
+	movq %rdi, 0(%rbx)
+	movq $24, %rdi
+	movq %rdi, 8(%rbx)
+	movq %r15, 16(%rbx)
+	movq -8(%rbp), %rdi
+	movq %rdi, 24(%rbx)
+	movq $24, %rdi
+	movq %rdi, 32(%rbx)
+	movq %r14, 40(%rbx)
+	movq -16(%rbp), %rdi
+	movq %rdi, 48(%rbx)
+	movq $24, %rdi
+	movq %rdi, 56(%rbx)
+	movq %r13, 64(%rbx)
+	movq -32(%rbp), %rdi
+	movq %rdi, 72(%rbx)
+	movq $24, %rdi
+	movq %rdi, 80(%rbx)
+	movq %r12, 88(%rbx)
+	movq $208, %rdi
+	callq arena_malloc
+	movq %rax, %rcx
+	movq $95, %rdi
+	movb %dil, 0(%rcx)
+	movq $107, %rdi
+	movb %dil, 8(%rcx)
+	movq $101, %rdi
+	movb %dil, 16(%rcx)
+	movq $114, %rdi
+	movb %dil, 24(%rcx)
+	movq $110, %rdi
+	movb %dil, 32(%rcx)
+	movq $101, %rdi
+	movb %dil, 40(%rcx)
+	movq $108, %rdi
+	movb %dil, 48(%rcx)
+	movq $115, %rdi
+	movb %dil, 56(%rcx)
+	movq $95, %rdi
+	movb %dil, 64(%rcx)
+	movq $95, %rdi
+	movb %dil, 72(%rcx)
+	movq $97, %rdi
+	movb %dil, 80(%rcx)
+	movq $100, %rdi
+	movb %dil, 88(%rcx)
+	movq $100, %rdi
+	movb %dil, 96(%rcx)
+	movq $95, %rdi
+	movb %dil, 104(%rcx)
+	movq $109, %rdi
+	movb %dil, 112(%rcx)
+	movq $97, %rdi
+	movb %dil, 120(%rcx)
+	movq $116, %rdi
+	movb %dil, 128(%rcx)
+	movq $109, %rdi
+	movb %dil, 136(%rcx)
+	movq $117, %rdi
+	movb %dil, 144(%rcx)
+	movq $108, %rdi
+	movb %dil, 152(%rcx)
+	movq $95, %rdi
+	movb %dil, 160(%rcx)
+	movq $95, %rdi
+	movb %dil, 168(%rcx)
+	movq $102, %rdi
+	movb %dil, 176(%rcx)
+	movq $51, %rdi
+	movb %dil, 184(%rcx)
+	movq $50, %rdi
+	movb %dil, 192(%rcx)
+	movq $0, %rdi
+	movb %dil, 200(%rcx)
+	movq %rbx, %rdi
+	movq $4, %rsi
+	movq -24(%rbp), %rdx
+	movq $0, %r8
+	callq gpu_launch
+	movq -40(%rbp), %rdi
+	movq %rdi, %rax
+	jmp _data__TensorData__add_matmul__f32_epilogue
+_data__TensorData__add_matmul__f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	addq $48, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_data__TensorData__add_tile_matmul__f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $48, %rsp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_data__TensorData__add_tile_matmul__f32_L0:
+	movq %rdi, -8(%rbp)
+	movq %rsi, %rdi
+	movq %rdi, -16(%rbp)
+	movq %rdx, %rdi
+	movq %rdi, -48(%rbp)
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movl %r12d, 0(%rdi)
+	movl %ebx, 8(%rdi)
+	movl $0, %r11d
+	movd %r11d, %xmm1
+	callq _data__TensorData__empty__f32
+	movq %rax, %rdi
+	movq %rdi, -40(%rbp)
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %r13
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -32(%rbp)
+	movq -32(%rbp), %rdi
+	movl %r13d, 0(%rdi)
+	movq -32(%rbp), %rdi
+	movl %r12d, 8(%rdi)
+	movq -32(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $8, %r13
+	movq $8, %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
+	movq %r13, 0(%rdi)
+	movq -24(%rbp), %rdi
+	movq %r12, 8(%rdi)
+	movq -24(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r15
+	movq $24, %rdi
+	movq %rdi, 0(%r15)
+	movq $1, %rdi
+	movq %rdi, 8(%r15)
+	movq %rbx, 16(%r15)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $24, %rdi
+	movq %rdi, 0(%r14)
+	movq $1, %rdi
+	movq %rdi, 8(%r14)
+	movq %rbx, 16(%r14)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $24, %rdi
+	movq %rdi, 0(%r13)
+	movq $1, %rdi
+	movq %rdi, 8(%r13)
+	movq %rbx, 16(%r13)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq $24, %rdi
+	movq %rdi, 0(%r12)
+	movq $1, %rdi
+	movq %rdi, 8(%r12)
+	movq %rbx, 16(%r12)
+	movq $96, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq -40(%rbp), %rdi
+	movq %rdi, 0(%rbx)
+	movq $24, %rdi
+	movq %rdi, 8(%rbx)
+	movq %r15, 16(%rbx)
+	movq -8(%rbp), %rdi
+	movq %rdi, 24(%rbx)
+	movq $24, %rdi
+	movq %rdi, 32(%rbx)
+	movq %r14, 40(%rbx)
+	movq -16(%rbp), %rdi
+	movq %rdi, 48(%rbx)
+	movq $24, %rdi
+	movq %rdi, 56(%rbx)
+	movq %r13, 64(%rbx)
+	movq -48(%rbp), %rdi
+	movq %rdi, 72(%rbx)
+	movq $24, %rdi
+	movq %rdi, 80(%rbx)
+	movq %r12, 88(%rbx)
+	movq $208, %rdi
+	callq arena_malloc
+	movq %rax, %rcx
+	movq $95, %rdi
+	movb %dil, 0(%rcx)
+	movq $107, %rdi
+	movb %dil, 8(%rcx)
+	movq $101, %rdi
+	movb %dil, 16(%rcx)
+	movq $114, %rdi
+	movb %dil, 24(%rcx)
+	movq $110, %rdi
+	movb %dil, 32(%rcx)
+	movq $101, %rdi
+	movb %dil, 40(%rcx)
+	movq $108, %rdi
+	movb %dil, 48(%rcx)
+	movq $115, %rdi
+	movb %dil, 56(%rcx)
+	movq $95, %rdi
+	movb %dil, 64(%rcx)
+	movq $95, %rdi
+	movb %dil, 72(%rcx)
+	movq $97, %rdi
+	movb %dil, 80(%rcx)
+	movq $100, %rdi
+	movb %dil, 88(%rcx)
+	movq $100, %rdi
+	movb %dil, 96(%rcx)
+	movq $95, %rdi
+	movb %dil, 104(%rcx)
+	movq $116, %rdi
+	movb %dil, 112(%rcx)
+	movq $105, %rdi
+	movb %dil, 120(%rcx)
+	movq $108, %rdi
+	movb %dil, 128(%rcx)
+	movq $101, %rdi
+	movb %dil, 136(%rcx)
+	movq $95, %rdi
+	movb %dil, 144(%rcx)
+	movq $109, %rdi
+	movb %dil, 152(%rcx)
+	movq $97, %rdi
+	movb %dil, 160(%rcx)
+	movq $116, %rdi
+	movb %dil, 168(%rcx)
+	movq $109, %rdi
+	movb %dil, 176(%rcx)
+	movq $117, %rdi
+	movb %dil, 184(%rcx)
+	movq $108, %rdi
+	movb %dil, 192(%rcx)
+	movq $0, %rdi
+	movb %dil, 200(%rcx)
+	movq %rbx, %rdi
+	movq $4, %rsi
+	movq -32(%rbp), %rdx
+	movq -24(%rbp), %r8
+	callq gpu_launch
+	movq -40(%rbp), %rdi
+	movq %rdi, %rax
+	jmp _data__TensorData__add_tile_matmul__f32_epilogue
+_data__TensorData__add_tile_matmul__f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	addq $48, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_data__TensorData__tile_matmul__f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $32, %rsp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_data__TensorData__tile_matmul__f32_L0:
+	movq %rdi, %r15
+	movq %rsi, %rdi
+	movq %rdi, -8(%rbp)
+	movslq 8(%r15), %r12
+	movq -8(%rbp), %rdi
+	movslq 12(%rdi), %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movl %r12d, 0(%rdi)
+	movl %ebx, 8(%rdi)
+	movl $0, %r11d
+	movd %r11d, %xmm1
+	callq _data__TensorData__empty__f32
+	movq %rax, %rdi
+	movq %rdi, -32(%rbp)
+	movq -8(%rbp), %rdi
+	movslq 12(%rdi), %r13
+	movslq 8(%r15), %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
+	movl %r13d, 0(%rdi)
+	movq -24(%rbp), %rdi
+	movl %r12d, 8(%rdi)
+	movq -24(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $8, %r13
+	movq $8, %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
+	movq %r13, 0(%rdi)
+	movq -16(%rbp), %rdi
+	movq %r12, 8(%rdi)
+	movq -16(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $24, %rdi
+	movq %rdi, 0(%r14)
+	movq $1, %rdi
+	movq %rdi, 8(%r14)
+	movq %rbx, 16(%r14)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $24, %rdi
+	movq %rdi, 0(%r13)
+	movq $1, %rdi
+	movq %rdi, 8(%r13)
+	movq %rbx, 16(%r13)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $4, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq $24, %rdi
+	movq %rdi, 0(%r12)
+	movq $1, %rdi
+	movq %rdi, 8(%r12)
+	movq %rbx, 16(%r12)
+	movq $72, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq -32(%rbp), %rdi
+	movq %rdi, 0(%rbx)
+	movq $24, %rdi
+	movq %rdi, 8(%rbx)
+	movq %r14, 16(%rbx)
+	movq %r15, 24(%rbx)
+	movq $24, %rdi
+	movq %rdi, 32(%rbx)
+	movq %r13, 40(%rbx)
+	movq -8(%rbp), %rdi
+	movq %rdi, 48(%rbx)
+	movq $24, %rdi
+	movq %rdi, 56(%rbx)
+	movq %r12, 64(%rbx)
+	movq $176, %rdi
+	callq arena_malloc
+	movq %rax, %rcx
+	movq $95, %rdi
+	movb %dil, 0(%rcx)
+	movq $107, %rdi
+	movb %dil, 8(%rcx)
+	movq $101, %rdi
+	movb %dil, 16(%rcx)
+	movq $114, %rdi
+	movb %dil, 24(%rcx)
+	movq $110, %rdi
+	movb %dil, 32(%rcx)
+	movq $101, %rdi
+	movb %dil, 40(%rcx)
+	movq $108, %rdi
+	movb %dil, 48(%rcx)
+	movq $115, %rdi
+	movb %dil, 56(%rcx)
+	movq $95, %rdi
+	movb %dil, 64(%rcx)
+	movq $95, %rdi
+	movb %dil, 72(%rcx)
+	movq $116, %rdi
+	movb %dil, 80(%rcx)
+	movq $105, %rdi
+	movb %dil, 88(%rcx)
+	movq $108, %rdi
+	movb %dil, 96(%rcx)
+	movq $101, %rdi
+	movb %dil, 104(%rcx)
+	movq $95, %rdi
+	movb %dil, 112(%rcx)
+	movq $109, %rdi
+	movb %dil, 120(%rcx)
+	movq $97, %rdi
+	movb %dil, 128(%rcx)
+	movq $116, %rdi
+	movb %dil, 136(%rcx)
+	movq $109, %rdi
+	movb %dil, 144(%rcx)
+	movq $117, %rdi
+	movb %dil, 152(%rcx)
+	movq $108, %rdi
+	movb %dil, 160(%rcx)
+	movq $0, %rdi
+	movb %dil, 168(%rcx)
+	movq %rbx, %rdi
+	movq $3, %rsi
+	movq -24(%rbp), %rdx
+	movq -16(%rbp), %r8
+	callq gpu_launch
+	movq -32(%rbp), %rdi
+	movq %rdi, %rax
+	jmp _data__TensorData__tile_matmul__f32_epilogue
+_data__TensorData__tile_matmul__f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	addq $32, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_eval__evaluate_uncached__f32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -5233,22 +5458,751 @@ _data__TensorData__load__f32:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_data__TensorData__load__f32_L0:
-	movq %rdi, %r8
-	movq %rsi, %rcx
-	movslq 16(%r8), %rsi
-	movslq 20(%r8), %rdi
-	imulq %rcx, %rsi
-	imulq %rdx, %rdi
-	addq %rdi, %rsi
-	movq 0(%r8), %rdx
+_eval__evaluate_uncached__f32_L0:
+	movq %rdi, %rbx
+	movq 16(%rbx), %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L1
+	jmp _eval__evaluate_uncached__f32_L2
+_eval__evaluate_uncached__f32_L1:
+	movq 8(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L2:
+	movq 16(%rbx), %rsi
+	movq $2, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L4
+	jmp _eval__evaluate_uncached__f32_L5
+_eval__evaluate_uncached__f32_L3:
+_eval__evaluate_uncached__f32_L4:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____add____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L5:
+	movq 16(%rbx), %rsi
+	movq $3, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L7
+	jmp _eval__evaluate_uncached__f32_L8
+_eval__evaluate_uncached__f32_L6:
+	jmp _eval__evaluate_uncached__f32_L3
+_eval__evaluate_uncached__f32_L7:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____sub____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L8:
+	movq 16(%rbx), %rsi
 	movq $4, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L10
+	jmp _eval__evaluate_uncached__f32_L11
+_eval__evaluate_uncached__f32_L9:
+	jmp _eval__evaluate_uncached__f32_L6
+_eval__evaluate_uncached__f32_L10:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____mul____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L11:
+	movq 16(%rbx), %rsi
+	movq $5, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L13
+	jmp _eval__evaluate_uncached__f32_L14
+_eval__evaluate_uncached__f32_L12:
+	jmp _eval__evaluate_uncached__f32_L9
+_eval__evaluate_uncached__f32_L13:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____truediv____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L14:
+	movq 16(%rbx), %rsi
+	movq $6, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L16
+	jmp _eval__evaluate_uncached__f32_L17
+_eval__evaluate_uncached__f32_L15:
+	jmp _eval__evaluate_uncached__f32_L12
+_eval__evaluate_uncached__f32_L16:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____matmul____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L17:
+	movq 16(%rbx), %rsi
+	movq $7, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L19
+	jmp _eval__evaluate_uncached__f32_L20
+_eval__evaluate_uncached__f32_L18:
+	jmp _eval__evaluate_uncached__f32_L15
+_eval__evaluate_uncached__f32_L19:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData__tile_matmul__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L20:
+	movq 16(%rbx), %rsi
+	movq $17, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L22
+	jmp _eval__evaluate_uncached__f32_L23
+_eval__evaluate_uncached__f32_L21:
+	jmp _eval__evaluate_uncached__f32_L18
+_eval__evaluate_uncached__f32_L22:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r13
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _data__TensorData__where__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L23:
+	movq 16(%rbx), %rsi
+	movq $18, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L25
+	jmp _eval__evaluate_uncached__f32_L26
+_eval__evaluate_uncached__f32_L24:
+	jmp _eval__evaluate_uncached__f32_L21
+_eval__evaluate_uncached__f32_L25:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____gt____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L26:
+	movq 16(%rbx), %rsi
+	movq $19, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L28
+	jmp _eval__evaluate_uncached__f32_L29
+_eval__evaluate_uncached__f32_L27:
+	jmp _eval__evaluate_uncached__f32_L24
+_eval__evaluate_uncached__f32_L28:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____ge____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L29:
+	movq 16(%rbx), %rsi
+	movq $20, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L31
+	jmp _eval__evaluate_uncached__f32_L32
+_eval__evaluate_uncached__f32_L30:
+	jmp _eval__evaluate_uncached__f32_L27
+_eval__evaluate_uncached__f32_L31:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____lt____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L32:
+	movq 16(%rbx), %rsi
+	movq $21, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L34
+	jmp _eval__evaluate_uncached__f32_L35
+_eval__evaluate_uncached__f32_L33:
+	jmp _eval__evaluate_uncached__f32_L30
+_eval__evaluate_uncached__f32_L34:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____le____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L35:
+	movq 16(%rbx), %rsi
+	movq $22, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L37
+	jmp _eval__evaluate_uncached__f32_L38
+_eval__evaluate_uncached__f32_L36:
+	jmp _eval__evaluate_uncached__f32_L33
+_eval__evaluate_uncached__f32_L37:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____eq____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L38:
+	movq 16(%rbx), %rsi
+	movq $23, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L40
+	jmp _eval__evaluate_uncached__f32_L41
+_eval__evaluate_uncached__f32_L39:
+	jmp _eval__evaluate_uncached__f32_L36
+_eval__evaluate_uncached__f32_L40:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____ne____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L41:
+	movq 16(%rbx), %rsi
+	movq $10, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L43
+	jmp _eval__evaluate_uncached__f32_L44
+_eval__evaluate_uncached__f32_L42:
+	jmp _eval__evaluate_uncached__f32_L39
+_eval__evaluate_uncached__f32_L43:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdi
+	callq _data__TensorData__exp__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L44:
+	movq 16(%rbx), %rsi
+	movq $11, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L46
+	jmp _eval__evaluate_uncached__f32_L47
+_eval__evaluate_uncached__f32_L45:
+	jmp _eval__evaluate_uncached__f32_L42
+_eval__evaluate_uncached__f32_L46:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdi
+	movslq 32(%rbx), %rsi
+	callq _data__TensorData__sum__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L47:
+	movq 16(%rbx), %rsi
+	movq $12, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L49
+	jmp _eval__evaluate_uncached__f32_L50
+_eval__evaluate_uncached__f32_L48:
+	jmp _eval__evaluate_uncached__f32_L45
+_eval__evaluate_uncached__f32_L49:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdi
+	movslq 32(%rbx), %rsi
+	callq _data__TensorData__max__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L50:
+	movq 16(%rbx), %rsi
+	movq $13, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L52
+	jmp _eval__evaluate_uncached__f32_L53
+_eval__evaluate_uncached__f32_L51:
+	jmp _eval__evaluate_uncached__f32_L48
+_eval__evaluate_uncached__f32_L52:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdi
+	movslq 32(%rbx), %rsi
+	callq _data__TensorData__argmax__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L53:
+	movq 16(%rbx), %rsi
+	movq $15, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L55
+	jmp _eval__evaluate_uncached__f32_L56
+_eval__evaluate_uncached__f32_L54:
+	jmp _eval__evaluate_uncached__f32_L51
+_eval__evaluate_uncached__f32_L55:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdi
+	movq 24(%rbx), %rsi
+	callq _data__TensorData__broadcast_to__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L56:
+	movq 16(%rbx), %rsi
+	movq $16, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__f32_L58
+	jmp _eval__evaluate_uncached__f32_L59
+_eval__evaluate_uncached__f32_L57:
+	jmp _eval__evaluate_uncached__f32_L54
+_eval__evaluate_uncached__f32_L58:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rdi
+	callq _data__TensorData__transpose__f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__f32_epilogue
+_eval__evaluate_uncached__f32_L59:
+	jmp _eval__evaluate_uncached__f32_L60
+_eval__evaluate_uncached__f32_L60:
+	jmp _eval__evaluate_uncached__f32_L57
+_eval__evaluate_uncached__f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_list__list___grow__class_3_f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_list__list___grow__class_3_f32_L0:
+	movq %rdi, %rbx
+	movq 0(%rbx), %rdi
+	movslq 0(%rdi), %rsi
+	movq $8, %rdi
+	cmpq %rdi, %rsi
+	setl %r11b
+	movzbq %r11b, %rdx
+	movq 0(%rbx), %rdi
+	movslq 0(%rdi), %rsi
+	movq $2, %rdi
+	imulq %rsi, %rdi
+	cmpq $0, %rdx
+movq $8, %r11
+	movq %rdi, %r12
+	cmovne %r11, %r12
+	movq $8, %rdi
+	movq %r12, %rsi
 	imulq %rdi, %rsi
 	movq $8, %rdi
 	addq %rsi, %rdi
-	movss (%rdi,%rdx), %xmm0
-	jmp _data__TensorData__load__f32_epilogue
-_data__TensorData__load__f32_epilogue:
+	callq arena_malloc
+	movq %rax, %r8
+	movq %r12, 0(%r8)
+	movslq 8(%rbx), %r9
+	movq $0, %rcx
+	movq $0, %rdx
+	jmp _list__list___grow__class_3_f32_L1
+_list__list___grow__class_3_f32_L1:
+	cmpq %r9, %rdx
+	setl %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _list__list___grow__class_3_f32_L2
+	jmp _list__list___grow__class_3_f32_L3
+_list__list___grow__class_3_f32_L2:
+	movq %rcx, %r10
+	addq %rdx, %r10
+	movq 0(%rbx), %rax
+	movq $8, %rdi
+	movq %r10, %rsi
+	imulq %rdi, %rsi
+	movq $8, %rdi
+	addq %rsi, %rdi
+	movq (%rdi,%rax), %rax
+	movq $8, %rdi
+	movq %r10, %rsi
+	imulq %rdi, %rsi
+	movq $8, %rdi
+	addq %rsi, %rdi
+	movq %rax, (%r8,%rdi)
+	movq $1, %rdi
+	addq %rdi, %rdx
+	jmp _list__list___grow__class_3_f32_L1
+_list__list___grow__class_3_f32_L3:
+	movq %r8, 0(%rbx)
+	jmp _list__list___grow__class_3_f32_epilogue
+_list__list___grow__class_3_f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_list__list____init____class_3_f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_list__list____init____class_3_f32_L0:
+	movq %rdi, %rdx
+	movq %rsi, %rdi
+	movq %rdi, 0(%rdx)
+	movslq 0(%rdi), %rdi
+	movl %edi, 8(%rdx)
+	jmp _list__list____init____class_3_f32_epilogue
+_list__list____init____class_3_f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_list__list____init____class_2_f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_list__list____init____class_2_f32_L0:
+	movq %rdi, %rdx
+	movq %rsi, %rdi
+	movq %rdi, 0(%rdx)
+	movslq 0(%rdi), %rdi
+	movl %edi, 8(%rdx)
+	jmp _list__list____init____class_2_f32_epilogue
+_list__list____init____class_2_f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_list__list___grow__class_2_f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_list__list___grow__class_2_f32_L0:
+	movq %rdi, %rbx
+	movq 0(%rbx), %rdi
+	movslq 0(%rdi), %rsi
+	movq $8, %rdi
+	cmpq %rdi, %rsi
+	setl %r11b
+	movzbq %r11b, %rdx
+	movq 0(%rbx), %rdi
+	movslq 0(%rdi), %rsi
+	movq $2, %rdi
+	imulq %rsi, %rdi
+	cmpq $0, %rdx
+movq $8, %r11
+	movq %rdi, %r12
+	cmovne %r11, %r12
+	movq $8, %rdi
+	movq %r12, %rsi
+	imulq %rdi, %rsi
+	movq $8, %rdi
+	addq %rsi, %rdi
+	callq arena_malloc
+	movq %rax, %r8
+	movq %r12, 0(%r8)
+	movslq 8(%rbx), %r9
+	movq $0, %rcx
+	movq $0, %rdx
+	jmp _list__list___grow__class_2_f32_L1
+_list__list___grow__class_2_f32_L1:
+	cmpq %r9, %rdx
+	setl %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _list__list___grow__class_2_f32_L2
+	jmp _list__list___grow__class_2_f32_L3
+_list__list___grow__class_2_f32_L2:
+	movq %rcx, %r10
+	addq %rdx, %r10
+	movq 0(%rbx), %rax
+	movq $8, %rdi
+	movq %r10, %rsi
+	imulq %rdi, %rsi
+	movq $8, %rdi
+	addq %rsi, %rdi
+	movq (%rdi,%rax), %rax
+	movq $8, %rdi
+	movq %r10, %rsi
+	imulq %rdi, %rsi
+	movq $8, %rdi
+	addq %rsi, %rdi
+	movq %rax, (%r8,%rdi)
+	movq $1, %rdi
+	addq %rdi, %rdx
+	jmp _list__list___grow__class_2_f32_L1
+_list__list___grow__class_2_f32_L3:
+	movq %r8, 0(%rbx)
+	jmp _list__list___grow__class_2_f32_epilogue
+_list__list___grow__class_2_f32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -5528,6 +6482,7 @@ _data__TensorData__where__f32_L0:
 	movq %rbx, %rdi
 	movq $4, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -5653,6 +6608,7 @@ _data__TensorData__exp__f32_L0:
 	movq %rbx, %rdi
 	movq $2, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -16(%rbp), %rdi
 	movq %rdi, %rax
@@ -5702,8 +6658,8 @@ _data__TensorData__sum__f32_L1:
 	movq %xmm0, %xmm1
 	callq _data__TensorData__fill__f32
 	movq %rax, %rdi
-	movq %rdi, -24(%rbp)
-	movq -24(%rbp), %rdi
+	movq %rdi, -32(%rbp)
+	movq -32(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 12(%rbx), %r15
 	movq $1, %r14
@@ -5804,8 +6760,9 @@ _data__TensorData__sum__f32_L1:
 	movq %r12, %rdi
 	movq $2, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
-	movq -24(%rbp), %rdi
+	movq -32(%rbp), %rdi
 	jmp _data__TensorData__sum__f32_L3
 _data__TensorData__sum__f32_L2:
 	movslq 8(%rbx), %r13
@@ -5819,8 +6776,8 @@ _data__TensorData__sum__f32_L2:
 	movq %xmm0, %xmm1
 	callq _data__TensorData__fill__f32
 	movq %rax, %rdi
-	movq %rdi, -32(%rbp)
-	movq -32(%rbp), %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 8(%rbx), %r15
 	movq $1, %r14
@@ -5921,8 +6878,9 @@ _data__TensorData__sum__f32_L2:
 	movq %r12, %rdi
 	movq $2, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
-	movq -32(%rbp), %rdi
+	movq -24(%rbp), %rdi
 	jmp _data__TensorData__sum__f32_L3
 _data__TensorData__sum__f32_L3:
 	movq %rdi, %rax
@@ -5981,12 +6939,12 @@ _data__TensorData__max__f32_L1:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -8(%rbp)
-	movq -8(%rbp), %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -6073,7 +7031,8 @@ _data__TensorData__max__f32_L1:
 	movb %dil, 184(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -8(%rbp), %rdx
+	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -32(%rbp), %rdi
 	jmp _data__TensorData__max__f32_L3
@@ -6098,12 +7057,12 @@ _data__TensorData__max__f32_L2:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -16(%rbp)
-	movq -16(%rbp), %rdi
+	movq %rdi, -8(%rbp)
+	movq -8(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -6190,7 +7149,8 @@ _data__TensorData__max__f32_L2:
 	movb %dil, 184(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -16(%rbp), %rdx
+	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	jmp _data__TensorData__max__f32_L3
@@ -6248,12 +7208,12 @@ _data__TensorData__argmax__f32_L1:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -16(%rbp)
-	movq -16(%rbp), %rdi
+	movq %rdi, -8(%rbp)
+	movq -8(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -6346,7 +7306,8 @@ _data__TensorData__argmax__f32_L1:
 	movb %dil, 208(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -16(%rbp), %rdx
+	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -32(%rbp), %rdi
 	jmp _data__TensorData__argmax__f32_L3
@@ -6370,12 +7331,12 @@ _data__TensorData__argmax__f32_L2:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -8(%rbp)
-	movq -8(%rbp), %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -6468,7 +7429,8 @@ _data__TensorData__argmax__f32_L2:
 	movb %dil, 208(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -8(%rbp), %rdx
+	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	jmp _data__TensorData__argmax__f32_L3
@@ -6583,69 +7545,6 @@ _data__TensorData__transpose__f32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_data__TensorData__store__f32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_data__TensorData__store__f32_L0:
-	movq %rdi, %r8
-	movq %rsi, %rcx
-	movq %xmm3, %xmm0
-	movslq 16(%r8), %rsi
-	movslq 20(%r8), %rdi
-	imulq %rcx, %rsi
-	imulq %rdx, %rdi
-	addq %rdi, %rsi
-	movq 0(%r8), %rdx
-	movq $4, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movss %xmm0, (%rdx,%rdi)
-	jmp _data__TensorData__store__f32_epilogue
-_data__TensorData__store__f32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____getitem____class_3_bool:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____getitem____class_3_bool_L0:
-	movq 0(%rdi), %rdx
-	movq $8, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq (%rdi,%rdx), %rdi
-	movq %rdi, %rax
-	jmp _list__list____getitem____class_3_bool_epilogue
-_list__list____getitem____class_3_bool_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
 _schedule__schedule__bool:
 	pushq %rbp
 	movq %rsp, %rbp
@@ -6699,7 +7598,7 @@ _schedule__schedule__bool_L2:
 	jmp _schedule__schedule__bool_L3
 _schedule__schedule__bool_L3:
 	movq 16(%r15), %rsi
-	movq $14, %rdi
+	movq $17, %rdi
 	cmpq %rdi, %rsi
 	sete %r11b
 	movzbq %r11b, %rdi
@@ -6771,12 +7670,13 @@ _schedule__schedule__bool_L7:
 	movq %r12, %rdi
 	movq %r13, %rsi
 	callq _list__list____init____class_1
-	movq $16, %rdi
+	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rbx
 	movq %rbx, %rdi
 	movq %r15, %rsi
-	movq %r12, %rdx
+	movq $1, %rdx
+	movq %r12, %rcx
 	callq _schedule__KernelPlan____init____bool
 	movq %rbx, %rax
 	jmp _schedule__schedule__bool_epilogue
@@ -6790,7 +7690,7 @@ _schedule__schedule__bool_L10:
 	movq $8, %rdi
 	movq (%rdi,%rsi), %rcx
 	movq 16(%rcx), %rsi
-	movq $15, %rdi
+	movq $18, %rdi
 	cmpq %rdi, %rsi
 	sete %r11b
 	movzbq %r11b, %rdx
@@ -6810,16 +7710,14 @@ movq $0, %rdi
 _schedule__schedule__bool_L11:
 	jmp _schedule__schedule__bool_L12
 _schedule__schedule__bool_L12:
-	movq 0(%r15), %r12
-	movq $16, %rdi
-	callq arena_malloc
-	movq %rax, %rbx
-	movq %rbx, %rdi
-	movq %r15, %rsi
-	movq %r12, %rdx
-	callq _schedule__KernelPlan____init____bool
-	movq %rbx, %rax
-	jmp _schedule__schedule__bool_epilogue
+	movq 16(%r15), %rsi
+	movq $2, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__bool_L16
+	jmp _schedule__schedule__bool_L17
 _schedule__schedule__bool_L13:
 	movq 0(%rcx), %rdi
 	movq 0(%rdi), %rsi
@@ -6858,12 +7756,13 @@ _schedule__schedule__bool_L13:
 	movq %r13, %rdi
 	movq %r12, %rsi
 	callq _list__list____init____class_1
-	movq $16, %rdi
+	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rbx
 	movq %rbx, %rdi
 	movq %r15, %rsi
-	movq %r13, %rdx
+	movq $2, %rdx
+	movq %r13, %rcx
 	callq _schedule__KernelPlan____init____bool
 	movq %rbx, %rax
 	jmp _schedule__schedule__bool_epilogue
@@ -6871,6 +7770,327 @@ _schedule__schedule__bool_L14:
 	jmp _schedule__schedule__bool_L15
 _schedule__schedule__bool_L15:
 	jmp _schedule__schedule__bool_L12
+_schedule__schedule__bool_L16:
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rbx
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %r13
+	movq 16(%rbx), %rsi
+	movq $6, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 8(%rbx), %rdi
+	movslq 8(%rdi), %rdi
+	movq $0, %rsi
+	cmpq %rsi, %rdi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__bool_L19
+	jmp _schedule__schedule__bool_L20
+_schedule__schedule__bool_L17:
+	jmp _schedule__schedule__bool_L18
+_schedule__schedule__bool_L18:
+	movq 16(%r15), %rsi
+	movq $6, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__bool_L28
+	jmp _schedule__schedule__bool_L29
+_schedule__schedule__bool_L19:
+	movq %r15, %rdi
+	movq %rbx, %rsi
+	callq _schedule__same_shape
+	movq %rax, %r12
+	movq %rbx, %rdi
+	movq %r13, %rsi
+	callq _schedule__same_shape
+	movq %rax, %rdi
+	cmpq $0, %r12
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__bool_L22
+	jmp _schedule__schedule__bool_L23
+_schedule__schedule__bool_L20:
+	jmp _schedule__schedule__bool_L21
+_schedule__schedule__bool_L21:
+	jmp _schedule__schedule__bool_L18
+_schedule__schedule__bool_L22:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %rbx
+	movq 24(%r15), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 24(%r15), %rsi
+	movq $8, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdx
+	cmovne %r11, %rdx
+	movq 24(%rbx), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__bool_L25
+	jmp _schedule__schedule__bool_L26
+_schedule__schedule__bool_L23:
+	jmp _schedule__schedule__bool_L24
+_schedule__schedule__bool_L24:
+	jmp _schedule__schedule__bool_L21
+_schedule__schedule__bool_L25:
+	movq $32, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $3, %rdi
+	movq %rdi, 0(%r14)
+	movq %r12, %rsi
+	movq $8, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %rbx, %rsi
+	movq $16, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %r13, %rsi
+	movq $24, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r14, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $5, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____bool
+	movq %rbx, %rax
+	jmp _schedule__schedule__bool_epilogue
+_schedule__schedule__bool_L26:
+	jmp _schedule__schedule__bool_L27
+_schedule__schedule__bool_L27:
+	movq $32, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $3, %rdi
+	movq %rdi, 0(%r14)
+	movq %r12, %rsi
+	movq $8, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %rbx, %rsi
+	movq $16, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq %r13, %rsi
+	movq $24, %rdi
+	movq %rsi, (%r14,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r14, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $3, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____bool
+	movq %rbx, %rax
+	jmp _schedule__schedule__bool_epilogue
+_schedule__schedule__bool_L28:
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %r12
+	movq 0(%r15), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rbx
+	movq 24(%r15), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdx
+	movq 24(%r15), %rsi
+	movq $8, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdx
+	cmovne %r11, %rdx
+	movq 24(%rbx), %rsi
+	movq $0, %rdi
+	movslq (%rdi,%rsi), %rsi
+	movq $8, %rdi
+	pushq %rax
+	pushq %rdx
+	movq %rdi, %r11
+	movq %rsi, %rax
+	cqto
+	idivq %r11
+	movq %rdx, %r11
+	popq %rdx
+	popq %rax
+	movq %r11, %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdx
+	movq %rdi, %r11
+movq $0, %rdi
+	cmovne %r11, %rdi
+	cmpq $0, %rdi
+	jne _schedule__schedule__bool_L31
+	jmp _schedule__schedule__bool_L32
+_schedule__schedule__bool_L29:
+	jmp _schedule__schedule__bool_L30
+_schedule__schedule__bool_L30:
+	movq 0(%r15), %r12
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $0, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____bool
+	movq %rbx, %rax
+	jmp _schedule__schedule__bool_epilogue
+_schedule__schedule__bool_L31:
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $2, %rdi
+	movq %rdi, 0(%r13)
+	movq $8, %rdi
+	movq %r12, (%r13,%rdi)
+	movq $16, %rdi
+	movq %rbx, (%r13,%rdi)
+	movq $12, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _list__list____init____class_1
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq %rbx, %rdi
+	movq %r15, %rsi
+	movq $4, %rdx
+	movq %r12, %rcx
+	callq _schedule__KernelPlan____init____bool
+	movq %rbx, %rax
+	jmp _schedule__schedule__bool_epilogue
+_schedule__schedule__bool_L32:
+	jmp _schedule__schedule__bool_L33
+_schedule__schedule__bool_L33:
+	jmp _schedule__schedule__bool_L30
 _schedule__schedule__bool_epilogue:
 	popq %r15
 	popq %r14
@@ -6893,73 +8113,28 @@ _eval__execute__bool:
 	pushq %r15
 _eval__execute__bool_L0:
 	movq %rdi, %rbx
-	movq 0(%rbx), %rdx
-	movq 16(%rdx), %rsi
-	movq $3, %rdi
+	movq 8(%rbx), %rsi
+	movq $1, %rdi
 	cmpq %rdi, %rsi
 	sete %r11b
-	movzbq %r11b, %rcx
-	movq 8(%rbx), %rdi
-	movslq 8(%rdi), %rdi
-	movq $3, %rsi
-	cmpq %rsi, %rdi
-	sete %r11b
 	movzbq %r11b, %rdi
-	cmpq $0, %rcx
-	movq %rdi, %r11
-movq $0, %rdi
-	cmovne %r11, %rdi
 	cmpq $0, %rdi
 	jne _eval__execute__bool_L1
 	jmp _eval__execute__bool_L2
 _eval__execute__bool_L1:
-	movq 0(%rdx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq 16(%rdi), %rsi
-	movq $4, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__execute__bool_L4
-	jmp _eval__execute__bool_L5
-_eval__execute__bool_L2:
-	jmp _eval__execute__bool_L3
-_eval__execute__bool_L3:
-	movq 16(%rdx), %rsi
-	movq $14, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rcx
-	movq 8(%rbx), %rdi
-	movslq 8(%rdi), %rdi
-	movq $4, %rsi
-	cmpq %rsi, %rdi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rcx
-	movq %rdi, %r11
-movq $0, %rdi
-	cmovne %r11, %rdi
-	cmpq $0, %rdi
-	jne _eval__execute__bool_L7
-	jmp _eval__execute__bool_L8
-_eval__execute__bool_L4:
-	movq 8(%rbx), %rdi
+	movq 16(%rbx), %rdi
 	movq 0(%rdi), %rsi
 	movq $8, %rdi
 	movq (%rdi,%rsi), %rdi
 	callq _eval__evaluate__bool
 	movq %rax, %r12
-	movq 8(%rbx), %rdi
+	movq 16(%rbx), %rdi
 	movq 0(%rdi), %rsi
 	movq $16, %rdi
 	movq (%rdi,%rsi), %rdi
 	callq _eval__evaluate__bool
 	movq %rax, %r13
-	movq 8(%rbx), %rdi
+	movq 16(%rbx), %rdi
 	movq 0(%rdi), %rsi
 	movq $24, %rdi
 	movq (%rdi,%rsi), %rdi
@@ -6971,51 +8146,37 @@ _eval__execute__bool_L4:
 	movq %rax, %rdi
 	movq %rdi, %rax
 	jmp _eval__execute__bool_epilogue
-_eval__execute__bool_L5:
-	jmp _eval__execute__bool_L6
-_eval__execute__bool_L6:
+_eval__execute__bool_L2:
 	jmp _eval__execute__bool_L3
-_eval__execute__bool_L7:
-	movq 0(%rdx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq 16(%rdi), %rsi
-	movq $15, %rdi
+_eval__execute__bool_L3:
+	movq 8(%rbx), %rsi
+	movq $2, %rdi
 	cmpq %rdi, %rsi
 	sete %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _eval__execute__bool_L10
-	jmp _eval__execute__bool_L11
-_eval__execute__bool_L8:
-	jmp _eval__execute__bool_L9
-_eval__execute__bool_L9:
-	movq %rdx, %rdi
-	callq _eval__evaluate_uncached__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__execute__bool_epilogue
-_eval__execute__bool_L10:
-	movq 8(%rbx), %rdi
+	jne _eval__execute__bool_L4
+	jmp _eval__execute__bool_L5
+_eval__execute__bool_L4:
+	movq 16(%rbx), %rdi
 	movq 0(%rdi), %rsi
 	movq $8, %rdi
 	movq (%rdi,%rsi), %rdi
 	callq _eval__evaluate__f32
 	movq %rax, %r12
-	movq 8(%rbx), %rdi
+	movq 16(%rbx), %rdi
 	movq 0(%rdi), %rsi
 	movq $16, %rdi
 	movq (%rdi,%rsi), %rdi
 	callq _eval__evaluate__f32
 	movq %rax, %r13
-	movq 8(%rbx), %rdi
+	movq 16(%rbx), %rdi
 	movq 0(%rdi), %rsi
 	movq $24, %rdi
 	movq (%rdi,%rsi), %rdi
 	callq _eval__evaluate__bool
 	movq %rax, %r14
-	movq 8(%rbx), %rdi
+	movq 16(%rbx), %rdi
 	movq 0(%rdi), %rsi
 	movq $32, %rdi
 	movq (%rdi,%rsi), %rdi
@@ -7028,10 +8189,115 @@ _eval__execute__bool_L10:
 	movq %rax, %rdi
 	movq %rdi, %rax
 	jmp _eval__execute__bool_epilogue
+_eval__execute__bool_L5:
+	jmp _eval__execute__bool_L6
+_eval__execute__bool_L6:
+	movq 8(%rbx), %rsi
+	movq $3, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__bool_L7
+	jmp _eval__execute__bool_L8
+_eval__execute__bool_L7:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r13
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _data__TensorData__add_matmul__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__bool_epilogue
+_eval__execute__bool_L8:
+	jmp _eval__execute__bool_L9
+_eval__execute__bool_L9:
+	movq 8(%rbx), %rsi
+	movq $5, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__bool_L10
+	jmp _eval__execute__bool_L11
+_eval__execute__bool_L10:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r13
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _data__TensorData__add_tile_matmul__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__bool_epilogue
 _eval__execute__bool_L11:
 	jmp _eval__execute__bool_L12
 _eval__execute__bool_L12:
-	jmp _eval__execute__bool_L9
+	movq 8(%rbx), %rsi
+	movq $4, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__execute__bool_L13
+	jmp _eval__execute__bool_L14
+_eval__execute__bool_L13:
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 16(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData__tile_matmul__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__bool_epilogue
+_eval__execute__bool_L14:
+	jmp _eval__execute__bool_L15
+_eval__execute__bool_L15:
+	movq 0(%rbx), %rdi
+	callq _eval__evaluate_uncached__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__execute__bool_epilogue
 _eval__execute__bool_epilogue:
 	popq %r15
 	popq %r14
@@ -7285,10 +8551,13 @@ _schedule__KernelPlan____init____bool:
 	pushq %r14
 	pushq %r15
 _schedule__KernelPlan____init____bool_L0:
-	movq %rdi, %rcx
-	movq %rdx, %rdi
-	movq %rsi, 0(%rcx)
-	movq %rdi, 8(%rcx)
+	movq %rdi, %r9
+	movq %rsi, %r8
+	movq %rdx, %rsi
+	movq %rcx, %rdi
+	movq %r8, 0(%r9)
+	movq %rsi, 8(%r9)
+	movq %rdi, 16(%r9)
 	jmp _schedule__KernelPlan____init____bool_epilogue
 _schedule__KernelPlan____init____bool_epilogue:
 	popq %r15
@@ -7330,9 +8599,9 @@ _data__TensorData__sub_mul__bool_L0:
 	movq %rax, %rdi
 	movq %rdi, -32(%rbp)
 	movq -8(%rbp), %rdi
-	movslq 8(%rdi), %r13
+	movslq 12(%rdi), %r13
 	movq -8(%rbp), %rdi
-	movslq 12(%rdi), %r12
+	movslq 8(%rdi), %r12
 	movq $1, %rbx
 	movq $24, %rdi
 	callq arena_malloc
@@ -7481,6 +8750,7 @@ _data__TensorData__sub_mul__bool_L0:
 	movq %rbx, %rdi
 	movq $4, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -32(%rbp), %rdi
 	movq %rdi, %rax
@@ -7493,536 +8763,6 @@ _data__TensorData__sub_mul__bool_epilogue:
 	popq %rbx
 	addq $8, %rsp
 	addq $48, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_eval__evaluate_uncached__bool:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_eval__evaluate_uncached__bool_L0:
-	movq %rdi, %rbx
-	movq 16(%rbx), %rsi
-	movq $0, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L1
-	jmp _eval__evaluate_uncached__bool_L2
-_eval__evaluate_uncached__bool_L1:
-	movq 8(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L2:
-	movq 16(%rbx), %rsi
-	movq $2, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L4
-	jmp _eval__evaluate_uncached__bool_L5
-_eval__evaluate_uncached__bool_L3:
-_eval__evaluate_uncached__bool_L4:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____add____bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L5:
-	movq 16(%rbx), %rsi
-	movq $3, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L7
-	jmp _eval__evaluate_uncached__bool_L8
-_eval__evaluate_uncached__bool_L6:
-	jmp _eval__evaluate_uncached__bool_L3
-_eval__evaluate_uncached__bool_L7:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____sub____bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L8:
-	movq 16(%rbx), %rsi
-	movq $4, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L10
-	jmp _eval__evaluate_uncached__bool_L11
-_eval__evaluate_uncached__bool_L9:
-	jmp _eval__evaluate_uncached__bool_L6
-_eval__evaluate_uncached__bool_L10:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____mul____bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L11:
-	movq 16(%rbx), %rsi
-	movq $5, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L13
-	jmp _eval__evaluate_uncached__bool_L14
-_eval__evaluate_uncached__bool_L12:
-	jmp _eval__evaluate_uncached__bool_L9
-_eval__evaluate_uncached__bool_L13:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____truediv____bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L14:
-	movq 16(%rbx), %rsi
-	movq $6, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L16
-	jmp _eval__evaluate_uncached__bool_L17
-_eval__evaluate_uncached__bool_L15:
-	jmp _eval__evaluate_uncached__bool_L12
-_eval__evaluate_uncached__bool_L16:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____matmul____bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L17:
-	movq 16(%rbx), %rsi
-	movq $14, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L19
-	jmp _eval__evaluate_uncached__bool_L20
-_eval__evaluate_uncached__bool_L18:
-	jmp _eval__evaluate_uncached__bool_L15
-_eval__evaluate_uncached__bool_L19:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %r13
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $24, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rdx
-	movq %r12, %rdi
-	movq %r13, %rsi
-	callq _data__TensorData__where__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L20:
-	movq 16(%rbx), %rsi
-	movq $15, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L22
-	jmp _eval__evaluate_uncached__bool_L23
-_eval__evaluate_uncached__bool_L21:
-	jmp _eval__evaluate_uncached__bool_L18
-_eval__evaluate_uncached__bool_L22:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____gt____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L23:
-	movq 16(%rbx), %rsi
-	movq $16, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L25
-	jmp _eval__evaluate_uncached__bool_L26
-_eval__evaluate_uncached__bool_L24:
-	jmp _eval__evaluate_uncached__bool_L21
-_eval__evaluate_uncached__bool_L25:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____ge____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L26:
-	movq 16(%rbx), %rsi
-	movq $17, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L28
-	jmp _eval__evaluate_uncached__bool_L29
-_eval__evaluate_uncached__bool_L27:
-	jmp _eval__evaluate_uncached__bool_L24
-_eval__evaluate_uncached__bool_L28:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____lt____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L29:
-	movq 16(%rbx), %rsi
-	movq $18, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L31
-	jmp _eval__evaluate_uncached__bool_L32
-_eval__evaluate_uncached__bool_L30:
-	jmp _eval__evaluate_uncached__bool_L27
-_eval__evaluate_uncached__bool_L31:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____le____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L32:
-	movq 16(%rbx), %rsi
-	movq $19, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L34
-	jmp _eval__evaluate_uncached__bool_L35
-_eval__evaluate_uncached__bool_L33:
-	jmp _eval__evaluate_uncached__bool_L30
-_eval__evaluate_uncached__bool_L34:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____eq____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L35:
-	movq 16(%rbx), %rsi
-	movq $20, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L37
-	jmp _eval__evaluate_uncached__bool_L38
-_eval__evaluate_uncached__bool_L36:
-	jmp _eval__evaluate_uncached__bool_L33
-_eval__evaluate_uncached__bool_L37:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %r12
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $16, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__f32
-	movq %rax, %rsi
-	movq %r12, %rdi
-	callq _data__TensorData____ne____f32
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L38:
-	movq 16(%rbx), %rsi
-	movq $7, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L40
-	jmp _eval__evaluate_uncached__bool_L41
-_eval__evaluate_uncached__bool_L39:
-	jmp _eval__evaluate_uncached__bool_L36
-_eval__evaluate_uncached__bool_L40:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rdi
-	callq _data__TensorData__exp__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L41:
-	movq 16(%rbx), %rsi
-	movq $8, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L43
-	jmp _eval__evaluate_uncached__bool_L44
-_eval__evaluate_uncached__bool_L42:
-	jmp _eval__evaluate_uncached__bool_L39
-_eval__evaluate_uncached__bool_L43:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rdi
-	movslq 32(%rbx), %rsi
-	callq _data__TensorData__sum__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L44:
-	movq 16(%rbx), %rsi
-	movq $9, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L46
-	jmp _eval__evaluate_uncached__bool_L47
-_eval__evaluate_uncached__bool_L45:
-	jmp _eval__evaluate_uncached__bool_L42
-_eval__evaluate_uncached__bool_L46:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rdi
-	movslq 32(%rbx), %rsi
-	callq _data__TensorData__max__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L47:
-	movq 16(%rbx), %rsi
-	movq $10, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L49
-	jmp _eval__evaluate_uncached__bool_L50
-_eval__evaluate_uncached__bool_L48:
-	jmp _eval__evaluate_uncached__bool_L45
-_eval__evaluate_uncached__bool_L49:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rdi
-	movslq 32(%rbx), %rsi
-	callq _data__TensorData__argmax__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L50:
-	movq 16(%rbx), %rsi
-	movq $12, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L52
-	jmp _eval__evaluate_uncached__bool_L53
-_eval__evaluate_uncached__bool_L51:
-	jmp _eval__evaluate_uncached__bool_L48
-_eval__evaluate_uncached__bool_L52:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rdi
-	movq 24(%rbx), %rsi
-	callq _data__TensorData__broadcast_to__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L53:
-	movq 16(%rbx), %rsi
-	movq $13, %rdi
-	cmpq %rdi, %rsi
-	sete %r11b
-	movzbq %r11b, %rdi
-	cmpq $0, %rdi
-	jne _eval__evaluate_uncached__bool_L55
-	jmp _eval__evaluate_uncached__bool_L56
-_eval__evaluate_uncached__bool_L54:
-	jmp _eval__evaluate_uncached__bool_L51
-_eval__evaluate_uncached__bool_L55:
-	movq 0(%rbx), %rdi
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	movq (%rdi,%rsi), %rdi
-	callq _eval__evaluate__bool
-	movq %rax, %rdi
-	callq _data__TensorData__transpose__bool
-	movq %rax, %rdi
-	movq %rdi, %rax
-	jmp _eval__evaluate_uncached__bool_epilogue
-_eval__evaluate_uncached__bool_L56:
-	jmp _eval__evaluate_uncached__bool_L57
-_eval__evaluate_uncached__bool_L57:
-	jmp _eval__evaluate_uncached__bool_L54
-_eval__evaluate_uncached__bool_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
 	popq %rbp
 	retq
 # origin: runtime
@@ -8244,6 +8984,7 @@ _data__TensorData__where_gt__bool_f32_L0:
 	movq %rbx, %rdi
 	movq $5, %rsi
 	movq -32(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -48(%rbp), %rdi
 	movq %rdi, %rax
@@ -8256,6 +8997,1163 @@ _data__TensorData__where_gt__bool_f32_epilogue:
 	popq %rbx
 	addq $8, %rsp
 	addq $64, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_data__TensorData__add_matmul__bool:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $48, %rsp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_data__TensorData__add_matmul__bool_L0:
+	movq %rdi, -8(%rbp)
+	movq %rsi, %rdi
+	movq %rdi, -16(%rbp)
+	movq %rdx, %rdi
+	movq %rdi, -32(%rbp)
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movl %r12d, 0(%rdi)
+	movl %ebx, 8(%rdi)
+	movq $0, %rsi
+	callq _data__TensorData__empty__bool
+	movq %rax, %rdi
+	movq %rdi, -40(%rbp)
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %r13
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
+	movl %r13d, 0(%rdi)
+	movq -24(%rbp), %rdi
+	movl %r12d, 8(%rdi)
+	movq -24(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r15
+	movq $24, %rdi
+	movq %rdi, 0(%r15)
+	movq $1, %rdi
+	movq %rdi, 8(%r15)
+	movq %rbx, 16(%r15)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $24, %rdi
+	movq %rdi, 0(%r14)
+	movq $1, %rdi
+	movq %rdi, 8(%r14)
+	movq %rbx, 16(%r14)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $24, %rdi
+	movq %rdi, 0(%r13)
+	movq $1, %rdi
+	movq %rdi, 8(%r13)
+	movq %rbx, 16(%r13)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq $24, %rdi
+	movq %rdi, 0(%r12)
+	movq $1, %rdi
+	movq %rdi, 8(%r12)
+	movq %rbx, 16(%r12)
+	movq $96, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq -40(%rbp), %rdi
+	movq %rdi, 0(%rbx)
+	movq $24, %rdi
+	movq %rdi, 8(%rbx)
+	movq %r15, 16(%rbx)
+	movq -8(%rbp), %rdi
+	movq %rdi, 24(%rbx)
+	movq $24, %rdi
+	movq %rdi, 32(%rbx)
+	movq %r14, 40(%rbx)
+	movq -16(%rbp), %rdi
+	movq %rdi, 48(%rbx)
+	movq $24, %rdi
+	movq %rdi, 56(%rbx)
+	movq %r13, 64(%rbx)
+	movq -32(%rbp), %rdi
+	movq %rdi, 72(%rbx)
+	movq $24, %rdi
+	movq %rdi, 80(%rbx)
+	movq %r12, 88(%rbx)
+	movq $216, %rdi
+	callq arena_malloc
+	movq %rax, %rcx
+	movq $95, %rdi
+	movb %dil, 0(%rcx)
+	movq $107, %rdi
+	movb %dil, 8(%rcx)
+	movq $101, %rdi
+	movb %dil, 16(%rcx)
+	movq $114, %rdi
+	movb %dil, 24(%rcx)
+	movq $110, %rdi
+	movb %dil, 32(%rcx)
+	movq $101, %rdi
+	movb %dil, 40(%rcx)
+	movq $108, %rdi
+	movb %dil, 48(%rcx)
+	movq $115, %rdi
+	movb %dil, 56(%rcx)
+	movq $95, %rdi
+	movb %dil, 64(%rcx)
+	movq $95, %rdi
+	movb %dil, 72(%rcx)
+	movq $97, %rdi
+	movb %dil, 80(%rcx)
+	movq $100, %rdi
+	movb %dil, 88(%rcx)
+	movq $100, %rdi
+	movb %dil, 96(%rcx)
+	movq $95, %rdi
+	movb %dil, 104(%rcx)
+	movq $109, %rdi
+	movb %dil, 112(%rcx)
+	movq $97, %rdi
+	movb %dil, 120(%rcx)
+	movq $116, %rdi
+	movb %dil, 128(%rcx)
+	movq $109, %rdi
+	movb %dil, 136(%rcx)
+	movq $117, %rdi
+	movb %dil, 144(%rcx)
+	movq $108, %rdi
+	movb %dil, 152(%rcx)
+	movq $95, %rdi
+	movb %dil, 160(%rcx)
+	movq $95, %rdi
+	movb %dil, 168(%rcx)
+	movq $98, %rdi
+	movb %dil, 176(%rcx)
+	movq $111, %rdi
+	movb %dil, 184(%rcx)
+	movq $111, %rdi
+	movb %dil, 192(%rcx)
+	movq $108, %rdi
+	movb %dil, 200(%rcx)
+	movq $0, %rdi
+	movb %dil, 208(%rcx)
+	movq %rbx, %rdi
+	movq $4, %rsi
+	movq -24(%rbp), %rdx
+	movq $0, %r8
+	callq gpu_launch
+	movq -40(%rbp), %rdi
+	movq %rdi, %rax
+	jmp _data__TensorData__add_matmul__bool_epilogue
+_data__TensorData__add_matmul__bool_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	addq $48, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_data__TensorData__add_tile_matmul__bool:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $48, %rsp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_data__TensorData__add_tile_matmul__bool_L0:
+	movq %rdi, -8(%rbp)
+	movq %rsi, %rdi
+	movq %rdi, -16(%rbp)
+	movq %rdx, %rdi
+	movq %rdi, -48(%rbp)
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movl %r12d, 0(%rdi)
+	movl %ebx, 8(%rdi)
+	movq $0, %rsi
+	callq _data__TensorData__empty__bool
+	movq %rax, %rdi
+	movq %rdi, -40(%rbp)
+	movq -16(%rbp), %rdi
+	movslq 12(%rdi), %r13
+	movq -8(%rbp), %rdi
+	movslq 8(%rdi), %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -32(%rbp)
+	movq -32(%rbp), %rdi
+	movl %r13d, 0(%rdi)
+	movq -32(%rbp), %rdi
+	movl %r12d, 8(%rdi)
+	movq -32(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $8, %r13
+	movq $8, %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
+	movq %r13, 0(%rdi)
+	movq -24(%rbp), %rdi
+	movq %r12, 8(%rdi)
+	movq -24(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r15
+	movq $24, %rdi
+	movq %rdi, 0(%r15)
+	movq $1, %rdi
+	movq %rdi, 8(%r15)
+	movq %rbx, 16(%r15)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $24, %rdi
+	movq %rdi, 0(%r14)
+	movq $1, %rdi
+	movq %rdi, 8(%r14)
+	movq %rbx, 16(%r14)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $24, %rdi
+	movq %rdi, 0(%r13)
+	movq $1, %rdi
+	movq %rdi, 8(%r13)
+	movq %rbx, 16(%r13)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq $24, %rdi
+	movq %rdi, 0(%r12)
+	movq $1, %rdi
+	movq %rdi, 8(%r12)
+	movq %rbx, 16(%r12)
+	movq $96, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq -40(%rbp), %rdi
+	movq %rdi, 0(%rbx)
+	movq $24, %rdi
+	movq %rdi, 8(%rbx)
+	movq %r15, 16(%rbx)
+	movq -8(%rbp), %rdi
+	movq %rdi, 24(%rbx)
+	movq $24, %rdi
+	movq %rdi, 32(%rbx)
+	movq %r14, 40(%rbx)
+	movq -16(%rbp), %rdi
+	movq %rdi, 48(%rbx)
+	movq $24, %rdi
+	movq %rdi, 56(%rbx)
+	movq %r13, 64(%rbx)
+	movq -48(%rbp), %rdi
+	movq %rdi, 72(%rbx)
+	movq $24, %rdi
+	movq %rdi, 80(%rbx)
+	movq %r12, 88(%rbx)
+	movq $208, %rdi
+	callq arena_malloc
+	movq %rax, %rcx
+	movq $95, %rdi
+	movb %dil, 0(%rcx)
+	movq $107, %rdi
+	movb %dil, 8(%rcx)
+	movq $101, %rdi
+	movb %dil, 16(%rcx)
+	movq $114, %rdi
+	movb %dil, 24(%rcx)
+	movq $110, %rdi
+	movb %dil, 32(%rcx)
+	movq $101, %rdi
+	movb %dil, 40(%rcx)
+	movq $108, %rdi
+	movb %dil, 48(%rcx)
+	movq $115, %rdi
+	movb %dil, 56(%rcx)
+	movq $95, %rdi
+	movb %dil, 64(%rcx)
+	movq $95, %rdi
+	movb %dil, 72(%rcx)
+	movq $97, %rdi
+	movb %dil, 80(%rcx)
+	movq $100, %rdi
+	movb %dil, 88(%rcx)
+	movq $100, %rdi
+	movb %dil, 96(%rcx)
+	movq $95, %rdi
+	movb %dil, 104(%rcx)
+	movq $116, %rdi
+	movb %dil, 112(%rcx)
+	movq $105, %rdi
+	movb %dil, 120(%rcx)
+	movq $108, %rdi
+	movb %dil, 128(%rcx)
+	movq $101, %rdi
+	movb %dil, 136(%rcx)
+	movq $95, %rdi
+	movb %dil, 144(%rcx)
+	movq $109, %rdi
+	movb %dil, 152(%rcx)
+	movq $97, %rdi
+	movb %dil, 160(%rcx)
+	movq $116, %rdi
+	movb %dil, 168(%rcx)
+	movq $109, %rdi
+	movb %dil, 176(%rcx)
+	movq $117, %rdi
+	movb %dil, 184(%rcx)
+	movq $108, %rdi
+	movb %dil, 192(%rcx)
+	movq $0, %rdi
+	movb %dil, 200(%rcx)
+	movq %rbx, %rdi
+	movq $4, %rsi
+	movq -32(%rbp), %rdx
+	movq -24(%rbp), %r8
+	callq gpu_launch
+	movq -40(%rbp), %rdi
+	movq %rdi, %rax
+	jmp _data__TensorData__add_tile_matmul__bool_epilogue
+_data__TensorData__add_tile_matmul__bool_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	addq $48, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_data__TensorData__tile_matmul__bool:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $32, %rsp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_data__TensorData__tile_matmul__bool_L0:
+	movq %rdi, %r15
+	movq %rsi, %rdi
+	movq %rdi, -8(%rbp)
+	movslq 8(%r15), %r12
+	movq -8(%rbp), %rdi
+	movslq 12(%rdi), %rbx
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movl %r12d, 0(%rdi)
+	movl %ebx, 8(%rdi)
+	movq $0, %rsi
+	callq _data__TensorData__empty__bool
+	movq %rax, %rdi
+	movq %rdi, -32(%rbp)
+	movq -8(%rbp), %rdi
+	movslq 12(%rdi), %r13
+	movslq 8(%r15), %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
+	movl %r13d, 0(%rdi)
+	movq -24(%rbp), %rdi
+	movl %r12d, 8(%rdi)
+	movq -24(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $8, %r13
+	movq $8, %r12
+	movq $1, %rbx
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
+	movq %r13, 0(%rdi)
+	movq -16(%rbp), %rdi
+	movq %r12, 8(%rdi)
+	movq -16(%rbp), %rdi
+	movq %rbx, 16(%rdi)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r14
+	movq $24, %rdi
+	movq %rdi, 0(%r14)
+	movq $1, %rdi
+	movq %rdi, 8(%r14)
+	movq %rbx, 16(%r14)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq $24, %rdi
+	movq %rdi, 0(%r13)
+	movq $1, %rdi
+	movq %rdi, 8(%r13)
+	movq %rbx, 16(%r13)
+	movq $16, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq $0, %rdi
+	movq %rdi, 0(%rbx)
+	movq $1, %rdi
+	movq %rdi, 8(%rbx)
+	movq $24, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq $24, %rdi
+	movq %rdi, 0(%r12)
+	movq $1, %rdi
+	movq %rdi, 8(%r12)
+	movq %rbx, 16(%r12)
+	movq $72, %rdi
+	callq arena_malloc
+	movq %rax, %rbx
+	movq -32(%rbp), %rdi
+	movq %rdi, 0(%rbx)
+	movq $24, %rdi
+	movq %rdi, 8(%rbx)
+	movq %r14, 16(%rbx)
+	movq %r15, 24(%rbx)
+	movq $24, %rdi
+	movq %rdi, 32(%rbx)
+	movq %r13, 40(%rbx)
+	movq -8(%rbp), %rdi
+	movq %rdi, 48(%rbx)
+	movq $24, %rdi
+	movq %rdi, 56(%rbx)
+	movq %r12, 64(%rbx)
+	movq $176, %rdi
+	callq arena_malloc
+	movq %rax, %rcx
+	movq $95, %rdi
+	movb %dil, 0(%rcx)
+	movq $107, %rdi
+	movb %dil, 8(%rcx)
+	movq $101, %rdi
+	movb %dil, 16(%rcx)
+	movq $114, %rdi
+	movb %dil, 24(%rcx)
+	movq $110, %rdi
+	movb %dil, 32(%rcx)
+	movq $101, %rdi
+	movb %dil, 40(%rcx)
+	movq $108, %rdi
+	movb %dil, 48(%rcx)
+	movq $115, %rdi
+	movb %dil, 56(%rcx)
+	movq $95, %rdi
+	movb %dil, 64(%rcx)
+	movq $95, %rdi
+	movb %dil, 72(%rcx)
+	movq $116, %rdi
+	movb %dil, 80(%rcx)
+	movq $105, %rdi
+	movb %dil, 88(%rcx)
+	movq $108, %rdi
+	movb %dil, 96(%rcx)
+	movq $101, %rdi
+	movb %dil, 104(%rcx)
+	movq $95, %rdi
+	movb %dil, 112(%rcx)
+	movq $109, %rdi
+	movb %dil, 120(%rcx)
+	movq $97, %rdi
+	movb %dil, 128(%rcx)
+	movq $116, %rdi
+	movb %dil, 136(%rcx)
+	movq $109, %rdi
+	movb %dil, 144(%rcx)
+	movq $117, %rdi
+	movb %dil, 152(%rcx)
+	movq $108, %rdi
+	movb %dil, 160(%rcx)
+	movq $0, %rdi
+	movb %dil, 168(%rcx)
+	movq %rbx, %rdi
+	movq $3, %rsi
+	movq -24(%rbp), %rdx
+	movq -16(%rbp), %r8
+	callq gpu_launch
+	movq -32(%rbp), %rdi
+	movq %rdi, %rax
+	jmp _data__TensorData__tile_matmul__bool_epilogue
+_data__TensorData__tile_matmul__bool_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	addq $32, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_eval__evaluate_uncached__bool:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_eval__evaluate_uncached__bool_L0:
+	movq %rdi, %rbx
+	movq 16(%rbx), %rsi
+	movq $0, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L1
+	jmp _eval__evaluate_uncached__bool_L2
+_eval__evaluate_uncached__bool_L1:
+	movq 8(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L2:
+	movq 16(%rbx), %rsi
+	movq $2, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L4
+	jmp _eval__evaluate_uncached__bool_L5
+_eval__evaluate_uncached__bool_L3:
+_eval__evaluate_uncached__bool_L4:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____add____bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L5:
+	movq 16(%rbx), %rsi
+	movq $3, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L7
+	jmp _eval__evaluate_uncached__bool_L8
+_eval__evaluate_uncached__bool_L6:
+	jmp _eval__evaluate_uncached__bool_L3
+_eval__evaluate_uncached__bool_L7:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____sub____bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L8:
+	movq 16(%rbx), %rsi
+	movq $4, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L10
+	jmp _eval__evaluate_uncached__bool_L11
+_eval__evaluate_uncached__bool_L9:
+	jmp _eval__evaluate_uncached__bool_L6
+_eval__evaluate_uncached__bool_L10:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____mul____bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L11:
+	movq 16(%rbx), %rsi
+	movq $5, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L13
+	jmp _eval__evaluate_uncached__bool_L14
+_eval__evaluate_uncached__bool_L12:
+	jmp _eval__evaluate_uncached__bool_L9
+_eval__evaluate_uncached__bool_L13:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____truediv____bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L14:
+	movq 16(%rbx), %rsi
+	movq $6, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L16
+	jmp _eval__evaluate_uncached__bool_L17
+_eval__evaluate_uncached__bool_L15:
+	jmp _eval__evaluate_uncached__bool_L12
+_eval__evaluate_uncached__bool_L16:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____matmul____bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L17:
+	movq 16(%rbx), %rsi
+	movq $7, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L19
+	jmp _eval__evaluate_uncached__bool_L20
+_eval__evaluate_uncached__bool_L18:
+	jmp _eval__evaluate_uncached__bool_L15
+_eval__evaluate_uncached__bool_L19:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData__tile_matmul__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L20:
+	movq 16(%rbx), %rsi
+	movq $17, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L22
+	jmp _eval__evaluate_uncached__bool_L23
+_eval__evaluate_uncached__bool_L21:
+	jmp _eval__evaluate_uncached__bool_L18
+_eval__evaluate_uncached__bool_L22:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %r13
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $24, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdx
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _data__TensorData__where__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L23:
+	movq 16(%rbx), %rsi
+	movq $18, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L25
+	jmp _eval__evaluate_uncached__bool_L26
+_eval__evaluate_uncached__bool_L24:
+	jmp _eval__evaluate_uncached__bool_L21
+_eval__evaluate_uncached__bool_L25:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____gt____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L26:
+	movq 16(%rbx), %rsi
+	movq $19, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L28
+	jmp _eval__evaluate_uncached__bool_L29
+_eval__evaluate_uncached__bool_L27:
+	jmp _eval__evaluate_uncached__bool_L24
+_eval__evaluate_uncached__bool_L28:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____ge____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L29:
+	movq 16(%rbx), %rsi
+	movq $20, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L31
+	jmp _eval__evaluate_uncached__bool_L32
+_eval__evaluate_uncached__bool_L30:
+	jmp _eval__evaluate_uncached__bool_L27
+_eval__evaluate_uncached__bool_L31:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____lt____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L32:
+	movq 16(%rbx), %rsi
+	movq $21, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L34
+	jmp _eval__evaluate_uncached__bool_L35
+_eval__evaluate_uncached__bool_L33:
+	jmp _eval__evaluate_uncached__bool_L30
+_eval__evaluate_uncached__bool_L34:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____le____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L35:
+	movq 16(%rbx), %rsi
+	movq $22, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L37
+	jmp _eval__evaluate_uncached__bool_L38
+_eval__evaluate_uncached__bool_L36:
+	jmp _eval__evaluate_uncached__bool_L33
+_eval__evaluate_uncached__bool_L37:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____eq____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L38:
+	movq 16(%rbx), %rsi
+	movq $23, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L40
+	jmp _eval__evaluate_uncached__bool_L41
+_eval__evaluate_uncached__bool_L39:
+	jmp _eval__evaluate_uncached__bool_L36
+_eval__evaluate_uncached__bool_L40:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %r12
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $16, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__f32
+	movq %rax, %rsi
+	movq %r12, %rdi
+	callq _data__TensorData____ne____f32
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L41:
+	movq 16(%rbx), %rsi
+	movq $10, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L43
+	jmp _eval__evaluate_uncached__bool_L44
+_eval__evaluate_uncached__bool_L42:
+	jmp _eval__evaluate_uncached__bool_L39
+_eval__evaluate_uncached__bool_L43:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdi
+	callq _data__TensorData__exp__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L44:
+	movq 16(%rbx), %rsi
+	movq $11, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L46
+	jmp _eval__evaluate_uncached__bool_L47
+_eval__evaluate_uncached__bool_L45:
+	jmp _eval__evaluate_uncached__bool_L42
+_eval__evaluate_uncached__bool_L46:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdi
+	movslq 32(%rbx), %rsi
+	callq _data__TensorData__sum__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L47:
+	movq 16(%rbx), %rsi
+	movq $12, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L49
+	jmp _eval__evaluate_uncached__bool_L50
+_eval__evaluate_uncached__bool_L48:
+	jmp _eval__evaluate_uncached__bool_L45
+_eval__evaluate_uncached__bool_L49:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdi
+	movslq 32(%rbx), %rsi
+	callq _data__TensorData__max__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L50:
+	movq 16(%rbx), %rsi
+	movq $13, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L52
+	jmp _eval__evaluate_uncached__bool_L53
+_eval__evaluate_uncached__bool_L51:
+	jmp _eval__evaluate_uncached__bool_L48
+_eval__evaluate_uncached__bool_L52:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdi
+	movslq 32(%rbx), %rsi
+	callq _data__TensorData__argmax__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L53:
+	movq 16(%rbx), %rsi
+	movq $15, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L55
+	jmp _eval__evaluate_uncached__bool_L56
+_eval__evaluate_uncached__bool_L54:
+	jmp _eval__evaluate_uncached__bool_L51
+_eval__evaluate_uncached__bool_L55:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdi
+	movq 24(%rbx), %rsi
+	callq _data__TensorData__broadcast_to__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L56:
+	movq 16(%rbx), %rsi
+	movq $16, %rdi
+	cmpq %rdi, %rsi
+	sete %r11b
+	movzbq %r11b, %rdi
+	cmpq $0, %rdi
+	jne _eval__evaluate_uncached__bool_L58
+	jmp _eval__evaluate_uncached__bool_L59
+_eval__evaluate_uncached__bool_L57:
+	jmp _eval__evaluate_uncached__bool_L54
+_eval__evaluate_uncached__bool_L58:
+	movq 0(%rbx), %rdi
+	movq 0(%rdi), %rsi
+	movq $8, %rdi
+	movq (%rdi,%rsi), %rdi
+	callq _eval__evaluate__bool
+	movq %rax, %rdi
+	callq _data__TensorData__transpose__bool
+	movq %rax, %rdi
+	movq %rdi, %rax
+	jmp _eval__evaluate_uncached__bool_epilogue
+_eval__evaluate_uncached__bool_L59:
+	jmp _eval__evaluate_uncached__bool_L60
+_eval__evaluate_uncached__bool_L60:
+	jmp _eval__evaluate_uncached__bool_L57
+_eval__evaluate_uncached__bool_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
 	popq %rbp
 	retq
 # origin: runtime
@@ -8326,39 +10224,6 @@ _list__list___grow__class_3_bool_L3:
 	movq %r8, 0(%rbx)
 	jmp _list__list___grow__class_3_bool_epilogue
 _list__list___grow__class_3_bool_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_data__TensorData__load__bool:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_data__TensorData__load__bool_L0:
-	movq %rdi, %r8
-	movq %rsi, %rcx
-	movslq 16(%r8), %rsi
-	movslq 20(%r8), %rdi
-	imulq %rcx, %rsi
-	imulq %rdx, %rdi
-	addq %rdi, %rsi
-	movq 0(%r8), %rdx
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movzbq (%rdi,%rdx), %rdi
-	movq %rdi, %rax
-	jmp _data__TensorData__load__bool_epilogue
-_data__TensorData__load__bool_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -8622,6 +10487,7 @@ _data__TensorData__where__bool_L0:
 	movq %rbx, %rdi
 	movq $4, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -32(%rbp), %rdi
 	movq %rdi, %rax
@@ -8744,6 +10610,7 @@ _data__TensorData__exp__bool_L0:
 	movq %rbx, %rdi
 	movq $2, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -16(%rbp), %rdi
 	movq %rdi, %rax
@@ -8892,6 +10759,7 @@ _data__TensorData__sum__bool_L1:
 	movq %r12, %rdi
 	movq $2, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	jmp _data__TensorData__sum__bool_L3
@@ -9008,6 +10876,7 @@ _data__TensorData__sum__bool_L2:
 	movq %r12, %rdi
 	movq $2, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -32(%rbp), %rdi
 	jmp _data__TensorData__sum__bool_L3
@@ -9056,8 +10925,8 @@ _data__TensorData__max__bool_L1:
 	movq %r14, %rsi
 	callq _data__TensorData__fill__bool
 	movq %rax, %rdi
-	movq %rdi, -32(%rbp)
-	movq -32(%rbp), %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 12(%rbx), %r15
 	movq $1, %r14
@@ -9065,12 +10934,12 @@ _data__TensorData__max__bool_L1:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -8(%rbp)
-	movq -8(%rbp), %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq 0(%r13), %rsi
 	movq $8, %rdi
@@ -9157,9 +11026,10 @@ _data__TensorData__max__bool_L1:
 	movb %dil, 192(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -8(%rbp), %rdx
+	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
-	movq -32(%rbp), %rdi
+	movq -24(%rbp), %rdi
 	jmp _data__TensorData__max__bool_L3
 _data__TensorData__max__bool_L2:
 	movslq 8(%rbx), %r13
@@ -9172,8 +11042,8 @@ _data__TensorData__max__bool_L2:
 	movq %r14, %rsi
 	callq _data__TensorData__fill__bool
 	movq %rax, %rdi
-	movq %rdi, -24(%rbp)
-	movq -24(%rbp), %rdi
+	movq %rdi, -32(%rbp)
+	movq -32(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 8(%rbx), %r15
 	movq $1, %r14
@@ -9181,12 +11051,12 @@ _data__TensorData__max__bool_L2:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -16(%rbp)
-	movq -16(%rbp), %rdi
+	movq %rdi, -8(%rbp)
+	movq -8(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq 0(%r13), %rsi
 	movq $8, %rdi
@@ -9273,9 +11143,10 @@ _data__TensorData__max__bool_L2:
 	movb %dil, 192(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -16(%rbp), %rdx
+	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
-	movq -24(%rbp), %rdi
+	movq -32(%rbp), %rdi
 	jmp _data__TensorData__max__bool_L3
 _data__TensorData__max__bool_L3:
 	movq %rdi, %rax
@@ -9322,8 +11193,8 @@ _data__TensorData__argmax__bool_L1:
 	movq %r14, %rsi
 	callq _data__TensorData__fill__i32
 	movq %rax, %rdi
-	movq %rdi, -24(%rbp)
-	movq -24(%rbp), %rdi
+	movq %rdi, -32(%rbp)
+	movq -32(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 12(%rbx), %r15
 	movq $1, %r14
@@ -9331,12 +11202,12 @@ _data__TensorData__argmax__bool_L1:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -16(%rbp)
-	movq -16(%rbp), %rdi
+	movq %rdi, -8(%rbp)
+	movq -8(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -9431,9 +11302,10 @@ _data__TensorData__argmax__bool_L1:
 	movb %dil, 216(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -16(%rbp), %rdx
+	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
-	movq -24(%rbp), %rdi
+	movq -32(%rbp), %rdi
 	jmp _data__TensorData__argmax__bool_L3
 _data__TensorData__argmax__bool_L2:
 	movslq 8(%rbx), %r13
@@ -9446,8 +11318,8 @@ _data__TensorData__argmax__bool_L2:
 	movq %r14, %rsi
 	callq _data__TensorData__fill__i32
 	movq %rax, %rdi
-	movq %rdi, -32(%rbp)
-	movq -32(%rbp), %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 8(%rbx), %r15
 	movq $1, %r14
@@ -9455,12 +11327,12 @@ _data__TensorData__argmax__bool_L2:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -8(%rbp)
-	movq -8(%rbp), %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -9555,9 +11427,10 @@ _data__TensorData__argmax__bool_L2:
 	movb %dil, 216(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -8(%rbp), %rdx
+	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
-	movq -32(%rbp), %rdi
+	movq -24(%rbp), %rdi
 	jmp _data__TensorData__argmax__bool_L3
 _data__TensorData__argmax__bool_L3:
 	movq %rdi, %rax
@@ -9697,38 +11570,6 @@ _data__TensorData____init____bool_L0:
 	movl %edi, 20(%rcx)
 	jmp _data__TensorData____init____bool_epilogue
 _data__TensorData____init____bool_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_data__TensorData__store__bool:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_data__TensorData__store__bool_L0:
-	movq %rdi, %r9
-	movq %rsi, %r8
-	movslq 16(%r9), %rsi
-	movslq 20(%r9), %rdi
-	imulq %r8, %rsi
-	imulq %rdx, %rdi
-	addq %rdi, %rsi
-	movq 0(%r9), %rdx
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movb %cl, (%rdx,%rdi)
-	jmp _data__TensorData__store__bool_epilogue
-_data__TensorData__store__bool_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -10122,6 +11963,7 @@ _data__TensorData____add____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -10282,6 +12124,7 @@ _data__TensorData____sub____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -10442,6 +12285,7 @@ _data__TensorData____mul____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -10602,6 +12446,7 @@ _data__TensorData____truediv____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -10644,9 +12489,9 @@ _data__TensorData____matmul____f32_L0:
 	callq _data__TensorData__empty__f32
 	movq %rax, %rdi
 	movq %rdi, -24(%rbp)
-	movslq 8(%r15), %r13
 	movq -8(%rbp), %rdi
-	movslq 12(%rdi), %r12
+	movslq 12(%rdi), %r13
+	movslq 8(%r15), %r12
 	movq $1, %rbx
 	movq $24, %rdi
 	callq arena_malloc
@@ -10770,6 +12615,7 @@ _data__TensorData____matmul____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -10927,6 +12773,7 @@ _data__TensorData____gt____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -11084,6 +12931,7 @@ _data__TensorData____ge____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -11241,6 +13089,7 @@ _data__TensorData____lt____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -11398,6 +13247,7 @@ _data__TensorData____le____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -11555,6 +13405,7 @@ _data__TensorData____eq____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -11712,6 +13563,7 @@ _data__TensorData____ne____f32_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -11873,6 +13725,7 @@ _data__TensorData____add____bool_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -12034,6 +13887,7 @@ _data__TensorData____sub____bool_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -12195,6 +14049,7 @@ _data__TensorData____mul____bool_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -12356,6 +14211,7 @@ _data__TensorData____truediv____bool_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -8(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
@@ -12397,9 +14253,9 @@ _data__TensorData____matmul____bool_L0:
 	callq _data__TensorData__empty__bool
 	movq %rax, %rdi
 	movq %rdi, -24(%rbp)
-	movslq 8(%r15), %r13
 	movq -8(%rbp), %rdi
-	movslq 12(%rdi), %r12
+	movslq 12(%rdi), %r13
+	movslq 8(%r15), %r12
 	movq $1, %rbx
 	movq $24, %rdi
 	callq arena_malloc
@@ -12525,6 +14381,7 @@ _data__TensorData____matmul____bool_L0:
 	movq %rbx, %rdi
 	movq $3, %rsi
 	movq -16(%rbp), %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax

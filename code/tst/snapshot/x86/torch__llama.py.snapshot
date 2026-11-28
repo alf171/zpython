@@ -1,0 +1,15 @@
+running program: (OPTIM=true)
+
+performance report: (ORIGIN=user)
+number of asm lines: 19
+mov count: 2
+memory load count: 6
+memory store count: 6
+conditional jumps: 0
+unconditional jumps: 1
+comparisons: 0
+returns: 1
+call count: 1
+spill rounds: 0
+
+actual output:

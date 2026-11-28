@@ -1,8 +1,8 @@
 # Overview
 
-Goal of this project is to create a python like language which can write gpu/ai accelerator kernels without the hassle of things like cuda.
+Goal of this project is to create a python like language which can write gpu/ai accelerator kernels with the power of cuda but simplicity of python.
 
-This is a project to learn more about the implementations of a compilers, linkers, hardware, and more!
+This is a project to learn more about the implementations of a compilers, hardware, linkers, and more!
 
 ## Design Choices
 - leverage python
@@ -30,6 +30,7 @@ class TensorData[T]:
         ...
 
 def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) -> None:
+    # should be an arg decided by the scheduler
     TILE: i32 = 8
     col = global_id(0)
     row = global_id(1)
@@ -37,13 +38,11 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
     lc = local_id(1)
     slot = lc * TILE + lr
 
-    tile_a: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(elem))
-    tile_b: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(elem))
+    tile_a: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(f32))
+    tile_b: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(f32))
 
     acc: f32 = 0
-    k0: i32 = 0
-    # can this be expressed with a for loop over tile instead?
-    while k0 < a.cols:
+    for k0 in range(0, a.cols, TILE)
         tile_a[slot] = a.load(row, k0 + lr)
         tile_b[slot] = b.load(k0 + lc, col)
         workgroup_barrier()
@@ -52,7 +51,6 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
             acc += tile_a[lc * TILE + k] * tile_b[TILE * k + lr]
 
         workgroup_barrier()
-        k0 += TILE
 
     # (i, k)
     out.store(row, col, acc)

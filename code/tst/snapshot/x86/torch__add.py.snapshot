@@ -32,4 +32,4 @@ actual output:
 True
 True
 True
-[!!memory report!!]: allocs=98 frees=98 allocated_bytes=2110 freed_bytes=2110
+[!!memory report!!]: allocs=98 frees=98 allocated_bytes=2118 freed_bytes=2118

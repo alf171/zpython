@@ -89,4 +89,4 @@ actual output:
 [step: 5600] accuracy of 91.87500%
 [step: 6400] accuracy of 91.65625%
 [step: 7200] accuracy of 93.14062%
-[!!memory report!!]: allocs=7642979 frees=7642979 allocated_bytes=5116131566 freed_bytes=5116131566
+[!!memory report!!]: allocs=7522979 frees=7522979 allocated_bytes=5095221582 freed_bytes=5095221582

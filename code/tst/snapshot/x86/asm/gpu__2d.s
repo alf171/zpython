@@ -42,10 +42,10 @@ main_L0:
 	movq %rax, %rbx
 	movq %rbx, %rdi
 	movq %r12, %rsi
-	callq _list__list____init____class_11_i32
+	callq _list__list____init____class_12_i32
 	movq %rbx, %rdi
 	movq $5, %rsi
-	callq _list__list____mul____class_11_i32
+	callq _list__list____mul____class_12_i32
 	movq %rax, %rdi
 	movq %rdi, -48(%rbp)
 	movq $5, %r14
@@ -106,6 +106,7 @@ main_L0:
 	movq %rbx, %rdi
 	movq $1, %rsi
 	movq %r12, %rdx
+	movq $0, %r8
 	callq gpu_launch
 	movq $0, %rdi
 	movq %rdi, -32(%rbp)
@@ -404,35 +405,6 @@ _data__TensorData__randn_epilogue:
 	popq %rbx
 	addq $8, %rsp
 	addq $16, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_indexing__index_2d:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_indexing__index_2d_L0:
-	movq %rdi, %r9
-	movq %rsi, %r8
-	movq %rdx, %rsi
-	movq %rcx, %rdi
-	imulq %r9, %rsi
-	imulq %r8, %rdi
-	addq %rsi, %rdi
-	movq %rdi, %rax
-	jmp _indexing__index_2d_epilogue
-_indexing__index_2d_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
 	popq %rbp
 	retq
 # origin: runtime
@@ -2053,87 +2025,6 @@ _str__str____init___epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_str__str____getitem__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____getitem___L0:
-	movq %rsi, %rdx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rdx, %rdi
-	movzbq (%rdi,%rsi), %rdi
-	movq %rdi, %rax
-	jmp _str__str____getitem___epilogue
-_str__str____getitem___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_str__str____setitem__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____setitem___L0:
-	movq %rsi, %rcx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rcx, %rdi
-	movb %dl, (%rsi,%rdi)
-	jmp _str__str____setitem___epilogue
-_str__str____setitem___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_str__str____len__:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_str__str____len___L0:
-	movq 0(%rdi), %rdi
-	movslq 0(%rdi), %rsi
-	movq $1, %rdi
-	movq %rdi, %r11
-	movq %rsi, %rdi
-	subq %r11, %rdi
-	movq %rdi, %rax
-	jmp _str__str____len___epilogue
-_str__str____len___epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
 _str__str____eq__:
 	pushq %rbp
 	movq %rsp, %rbp
@@ -2517,7 +2408,7 @@ _list__list____init____i32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_list__list____init____class_11_i32:
+_list__list____init____class_12_i32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -2526,121 +2417,14 @@ _list__list____init____class_11_i32:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_list__list____init____class_11_i32_L0:
+_list__list____init____class_12_i32_L0:
 	movq %rdi, %rdx
 	movq %rsi, %rdi
 	movq %rdi, 0(%rdx)
 	movslq 0(%rdi), %rdi
 	movl %edi, 8(%rdx)
-	jmp _list__list____init____class_11_i32_epilogue
-_list__list____init____class_11_i32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____getitem____class_11_i32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____getitem____class_11_i32_L0:
-	movq 0(%rdi), %rdx
-	movq $8, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq (%rdi,%rdx), %rdi
-	movq %rdi, %rax
-	jmp _list__list____getitem____class_11_i32_epilogue
-_list__list____getitem____class_11_i32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____getitem____i32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____getitem____i32_L0:
-	movq 0(%rdi), %rdx
-	movq $4, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movslq (%rdi,%rdx), %rdi
-	movq %rdi, %rax
-	jmp _list__list____getitem____i32_epilogue
-_list__list____getitem____i32_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____len____class_1:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____len____class_1_L0:
-	movslq 8(%rdi), %rdi
-	movq %rdi, %rax
-	jmp _list__list____len____class_1_epilogue
-_list__list____len____class_1_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____getitem____class_1:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____getitem____class_1_L0:
-	movq 0(%rdi), %rdx
-	movq $8, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movq (%rdi,%rdx), %rdi
-	movq %rdi, %rax
-	jmp _list__list____getitem____class_1_epilogue
-_list__list____getitem____class_1_epilogue:
+	jmp _list__list____init____class_12_i32_epilogue
+_list__list____init____class_12_i32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -2950,60 +2734,6 @@ _list__list____init____char_L0:
 	movl %edi, 8(%rdx)
 	jmp _list__list____init____char_epilogue
 _list__list____init____char_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____setitem____char:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____setitem____char_L0:
-	movq %rsi, %rcx
-	movq 0(%rdi), %rsi
-	movq $8, %rdi
-	addq %rcx, %rdi
-	movb %dl, (%rsi,%rdi)
-	jmp _list__list____setitem____char_epilogue
-_list__list____setitem____char_epilogue:
-	popq %r15
-	popq %r14
-	popq %r13
-	popq %r12
-	popq %rbx
-	addq $8, %rsp
-	popq %rbp
-	retq
-# origin: runtime
-_list__list____setitem____i32:
-	pushq %rbp
-	movq %rsp, %rbp
-	subq $8, %rsp
-	pushq %rbx
-	pushq %r12
-	pushq %r13
-	pushq %r14
-	pushq %r15
-_list__list____setitem____i32_L0:
-	movq %rdx, %rcx
-	movq 0(%rdi), %rdx
-	movq $4, %rdi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	movl %ecx, (%rdx,%rdi)
-	jmp _list__list____setitem____i32_epilogue
-_list__list____setitem____i32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13
@@ -3333,9 +3063,9 @@ _uop__Uop____init____f32:
 	pushq %r15
 _uop__Uop____init____f32_L0:
 	movq %rdi, %rbx
-	movq %rdx, %rdi
+	movq %rdx, %r13
+	movq %rcx, %rdi
 	movq %rdi, -8(%rbp)
-	movq %rcx, %r13
 	movq %r8, %r12
 	movq %rsi, 0(%rbx)
 	movq $8, %rdi
@@ -3350,9 +3080,9 @@ _uop__Uop____init____f32_L0:
 	movq %r14, %rsi
 	callq _list__list____init____class_3_f32
 	movq %r15, 8(%rbx)
+	movq %r13, 16(%rbx)
 	movq -8(%rbp), %rdi
-	movq %rdi, 16(%rbx)
-	movq %r13, 24(%rbx)
+	movq %rdi, 24(%rbx)
 	movl %r12d, 32(%rbx)
 	movq $8, %rdi
 	callq arena_malloc
@@ -3766,7 +3496,7 @@ _list__list____mul____i32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
-_list__list____mul____class_11_i32:
+_list__list____mul____class_12_i32:
 	pushq %rbp
 	movq %rsp, %rbp
 	subq $8, %rsp
@@ -3775,7 +3505,7 @@ _list__list____mul____class_11_i32:
 	pushq %r13
 	pushq %r14
 	pushq %r15
-_list__list____mul____class_11_i32_L0:
+_list__list____mul____class_12_i32_L0:
 	movq %rdi, %r12
 	movq %rsi, %r14
 	movslq 8(%r12), %rdi
@@ -3794,15 +3524,15 @@ _list__list____mul____class_11_i32_L0:
 	imulq %r14, %r8
 	movq $0, %rcx
 	movq $0, %rdx
-	jmp _list__list____mul____class_11_i32_L1
-_list__list____mul____class_11_i32_L1:
+	jmp _list__list____mul____class_12_i32_L1
+_list__list____mul____class_12_i32_L1:
 	cmpq %r8, %rdx
 	setl %r11b
 	movzbq %r11b, %rdi
 	cmpq $0, %rdi
-	jne _list__list____mul____class_11_i32_L2
-	jmp _list__list____mul____class_11_i32_L3
-_list__list____mul____class_11_i32_L2:
+	jne _list__list____mul____class_12_i32_L2
+	jmp _list__list____mul____class_12_i32_L3
+_list__list____mul____class_12_i32_L2:
 	movq %rcx, %rax
 	addq %rdx, %rax
 	movq 0(%r12), %r9
@@ -3830,17 +3560,17 @@ _list__list____mul____class_11_i32_L2:
 	movq %r9, (%rbx,%rdi)
 	movq $1, %rdi
 	addq %rdi, %rdx
-	jmp _list__list____mul____class_11_i32_L1
-_list__list____mul____class_11_i32_L3:
+	jmp _list__list____mul____class_12_i32_L1
+_list__list____mul____class_12_i32_L3:
 	movq $12, %rdi
 	callq arena_malloc
 	movq %rax, %r12
 	movq %r12, %rdi
 	movq %rbx, %rsi
-	callq _list__list____init____class_11_i32
+	callq _list__list____init____class_12_i32
 	movq %r12, %rax
-	jmp _list__list____mul____class_11_i32_epilogue
-_list__list____mul____class_11_i32_epilogue:
+	jmp _list__list____mul____class_12_i32_epilogue
+_list__list____mul____class_12_i32_epilogue:
 	popq %r15
 	popq %r14
 	popq %r13

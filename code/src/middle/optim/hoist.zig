@@ -67,7 +67,9 @@ fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
             const instruction = body_block.instructions.items[i];
             const dst: ?Operand = switch (instruction) {
                 .lir => |lir| switch (lir) {
-                    .load_offset => |lo| if (lo.offset == .constant and !defined_in_loop.contains(lo.src.operand)) lo.dst.operand else null,
+                    // FIXME: if there is a memory store or function call, this hoist isnt safe :/
+                    .load_offset => null,
+                    // .load_offset => |lo| if (lo.offset == .constant and !defined_in_loop.contains(lo.src.operand)) lo.dst.operand else null,
                     .binop => |bop| blk: {
                         if (bop.op == .bop and (bop.op.bop == .add or bop.op.bop == .mul) and !defined_in_loop.contains(bop.lhs.operand) and !defined_in_loop.contains(bop.rhs.operand)) {
                             break :blk bop.dst.operand;
