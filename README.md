@@ -29,6 +29,7 @@ class TensorData[T]:
         self.col_stride: i32 = 1
         ...
 
+@gpu(sync=False)
 def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) -> None:
     # should be an arg decided by the scheduler
     TILE: i32 = 8
