@@ -12,21 +12,18 @@ class SGD[T]:
             param.grad = None
 
     def step(self) -> None:
-        indicies: list[i32] = []
-        grads: list[TensorData[T]] = []
+        updates: list[tuple[i32, TensorData[T]]] = []
         for i in range(len(self.params)):
             param = self.params[i]
             grad = param.grad
             if grad is not None:
                 rate = self.rates[i]
                 g = cast(Tensor[T], grad)
-                indicies.append(i)
-                grads.append(evaluate(g.uop))
+                updates.append((i, evaluate(g.uop)))
 
-        # HACK: leak!
-        # param -= lr * grad
-        for j in range(len(indicies)):
-            i = indicies[j]
+        # HACK: for array reuse. this is essentially for perf
+        for update in updates:
+            i = update[0]
             param = evaluate(self.params[i].uop)
             rate = evaluate(self.rates[i].uop)
-            param.sub_mul_inplace(rate, grads[j])
+            param.sub_mul_inplace(rate, update[1])

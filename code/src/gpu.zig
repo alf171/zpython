@@ -45,8 +45,8 @@ pub const GpuRuntime = struct {
     pub fn sync(self: *@This()) void {
         if (self.signal_count == 0) return;
 
+        _ = hsa.hsa_signal_wait_scacquire(self.pending_signals[self.signal_count - 1], hsa.HSA_SIGNAL_CONDITION_LT, 1, hsa.UINT64_MAX, hsa.HSA_WAIT_STATE_BLOCKED);
         for (self.pending_signals[0..self.signal_count]) |signal| {
-            _ = hsa.hsa_signal_wait_scacquire(signal, hsa.HSA_SIGNAL_CONDITION_LT, 1, hsa.UINT64_MAX, hsa.HSA_WAIT_STATE_BLOCKED);
             check(hsa.hsa_signal_destroy(signal), "hsa_signal_destroy");
         }
         self.signal_count = 0;

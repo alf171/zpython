@@ -147,7 +147,7 @@ fn emitFunction(
                             const offset = try abi.regFor(top.operand);
                             switch (so.src.type) {
                                 // HACK: unions shouldnt be here
-                                .i64, .array, .instance, .@"union" => {
+                                .i64, .array, .instance, .@"union", .tuple => {
                                     try out.print(alloc, "\tmovq %{s}, (%{s},%{s})\n", .{ src, dst, offset });
                                 },
                                 .f64 => {
@@ -497,7 +497,7 @@ fn emitFunction(
                                     try out.print(alloc, "\tmovss (%{s},%{s}), %{s}\n", .{ offset, src, dst });
                                 },
                                 // HACK: union shouldnt be here
-                                .i64, .array, .instance, .@"union" => {
+                                .i64, .array, .instance, .@"union", .tuple => {
                                     try out.print(alloc, "\tmovq (%{s},%{s}), %{s}\n", .{ offset, src, dst });
                                 },
                                 .i32 => {

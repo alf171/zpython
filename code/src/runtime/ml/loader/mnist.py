@@ -1,3 +1,5 @@
+from ml.buffer import Buffer
+
 def be32(data: array[char], offset: i32) -> int:
     value: int = 0
     for i in range(4):
@@ -26,27 +28,27 @@ class MNIST:
         self.pixels: array[char] = array_empty(784 * batch_size)
         self.label: array[char] = array_empty(1 * batch_size)
         # cache array batches
-        self.values: array[f32] = array_empty(784 * self.batch_size)
-        self.targets: array[f32] = array_empty(10 * self.batch_size)
+        self.values: Buffer[f32] = Buffer(array_empty(784 * self.batch_size))
+        self.targets: Buffer[f32] = Buffer(array_empty(10 * self.batch_size))
 
     # missing `cast` and `onehot` primatives
     def next(self) -> tuple[Tensor[f32], Tensor[f32]]:
         self.images.readinto(self.pixels)
         self.labels.readinto(self.label)
 
-        # FIXME: this shouldnt be needed
-        gpu_sync()
+        values = self.values.cpu_write()
+        targets = self.targets.cpu_write()
         for i in range(784 * self.batch_size):
             # should this div be on the gpu
-            self.values[i] = f32(self.pixels[i]) / f32(255)
+            values[i] = f32(self.pixels[i]) / f32(255)
 
         for i in range(10 * self.batch_size):
-            self.targets[i] = f32(0)
+            targets[i] = f32(0)
         for row in range(self.batch_size):
-            self.targets[row * 10 + i32(self.label[row])] = f32(1)
+            targets[row * 10 + i32(self.label[row])] = f32(1)
 
         self.position += self.batch_size
-        return Tensor(self.values, (self.batch_size,784)),Tensor(self.targets, (self.batch_size, 10))
+        return Tensor(values, (self.batch_size, 784)),Tensor(targets, (self.batch_size, 10))
 
     def close(self) -> None:
         self.images.close()

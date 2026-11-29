@@ -494,6 +494,21 @@ pub const TypeInfo = union(enum) {
                 }
                 return .{ .@"union" = .{ .members = members } };
             },
+            .tuple => |t| {
+                const elements = try alloc.alloc(TypeInfo, t.elements.len);
+                var initialized: usize = 0;
+                errdefer {
+                    for (elements[0..initialized]) |element| {
+                        element.deinit(alloc);
+                    }
+                    alloc.free(elements);
+                }
+                for (t.elements, 0..) |element, i| {
+                    elements[i] = try element.substitute(bindings, alloc);
+                    initialized += 1;
+                }
+                return .{ .tuple = .{ .elements = elements } };
+            },
             else => return try self.clone(alloc),
         }
     }
@@ -551,14 +566,13 @@ pub const TypeInfo = union(enum) {
             .tuple => |t| blk: {
                 var out: std.ArrayList(u8) = .empty;
                 errdefer out.deinit(alloc);
-                try out.append(alloc, '(');
+                try out.append(alloc, '_');
                 for (t.elements, 0..) |elem, i| {
                     const elem_string = try elem.toString(alloc);
                     defer alloc.free(elem_string);
-                    if (i != 0) try out.appendSlice(alloc, ", ");
+                    if (i != 0) try out.appendSlice(alloc, "_");
                     try out.appendSlice(alloc, elem_string);
                 }
-                try out.append(alloc, ')');
                 break :blk try out.toOwnedSlice(alloc);
             },
             .array => |a| blk: {
@@ -667,6 +681,19 @@ pub const TypeInfo = union(enum) {
                     try out.append(alloc, ']');
                 }
                 return out.toOwnedSlice(alloc);
+            },
+            .tuple => |t| {
+                var out: std.ArrayList(u8) = .empty;
+                errdefer out.deinit(alloc);
+                try out.append(alloc, '(');
+                for (t.elements, 0..) |elem, i| {
+                    const elem_string = try elem.toString(alloc);
+                    defer alloc.free(elem_string);
+                    if (i != 0) try out.appendSlice(alloc, ", ");
+                    try out.appendSlice(alloc, elem_string);
+                }
+                try out.append(alloc, ')');
+                return try out.toOwnedSlice(alloc);
             },
             else => return try self.toString(alloc),
         }
