@@ -62,7 +62,8 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
 - Hardware: AMD Radeon 780M (`gfx1103`), Ryzen 9 PRO 8945HS
 - Code: `tst/python/torch/mnist.py` and `src/runtime/ml/*`
 - Run: batch size 8, 60,000 images, 7,500 optimizer steps
-- Result: 4.17 s execution (`backend_execute`), with 93.14% training batch accuracy reported at step 7,200
+- Result: 4.6 s execution (`backend_execute`), with 93.14% training batch accuracy reported at step 7,200
+- PyTorch reference on the same Radeon 780M (one epoch, batch size 8): streamed batches took about **3.78 s eager** and **4.16 s with `torch.compile`**. With batches already on the GPU, times were **2.82 s eager** and **3.37 s compiled**. Compiled timings exclude warmup and compilation.
 - Profile (run `firecracker/294370`): 142,502 launches, 2.84 s total kernel time. Matmuls took 1.74 s (61%), including 1.11 s for fused tiled matmul. In-place subtract/multiply took 0.77 s (27%). Other kernels took 0.32 s (11%).
 - WIP (in no order):
   - [x] lds storage + tiling
@@ -74,8 +75,20 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
   - [x] in-place SGD (30,000 fewer memory locks than run `firecracker/289162`)
   - [x] more fusing (matmul/add)
   - [ ] WMMA
-  - [ ] lower precision
+  - [ ] lower precision (fp16, bf16)
   - [ ] less mnist hacks
+  - [ ] we sometimes clear an entire queue when we require a single tensor. that's sometimes naive i think
+  - [ ] still more hoists + waits which can be improved (p2)
+
+Future;
+
+1. [ ] Fuse matmul, bias, and ReLU into one kernel. `torch.compile` did this
+2. [ ] Reuse intermediate GPU buffers after their last use. Run `294370` still spent 0.78 s in memory locking across 127,515 calls.
+3. [ ] Fuse backward operations where possible. The saved Triton output includes fused reduction and ReLU backward kernels.
+4. [ ] Wait only for the GPU work that uses the buffer the CPU is about to read or overwrite. Move the synchronization out of the MNIST loader and into the buffer API.
+5. [ ] Benchmark GPU resident batches separately from streamed batches, as in the PyTorch comparison above.
+6. [ ] Benchmark WMMA with FP16 or BF16 inputs and FP32 accumulation on the batch-size-8 matmul. The saved Triton forward assembly showed no WMMA. Add lower precision tensor storage if conversion costs justify it.
+7. [ ] Revisit loop hoisting and redundant GPU waits after profiling the changes above.
 
 ## MATMUL
 

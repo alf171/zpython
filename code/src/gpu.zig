@@ -31,6 +31,8 @@ pub const GpuRuntime = struct {
     // used to avoid yielding work
     pending_signals: [16]hsa.hsa_signal_t,
     signal_count: usize,
+    // used to avoid yielding all work
+    last_use: std.AutoHashMap(*anyopaque, hsa.hsa_signal_t),
 
     pub fn getHostPointer(self: *@This(), array_host_ptr: ?*anyopaque, bytes: usize) ?*anyopaque {
         if (self.pinned_buffers.get(array_host_ptr.?)) |ptr| {
@@ -50,6 +52,7 @@ pub const GpuRuntime = struct {
             check(hsa.hsa_signal_destroy(signal), "hsa_signal_destroy");
         }
         self.signal_count = 0;
+        self.last_use.clearRetainingCapacity();
         _ = self.arena.reset(.retain_capacity);
     }
 };
@@ -113,6 +116,7 @@ var runtime: GpuRuntime = .{
     .pinned_buffers = undefined,
     .pending_signals = undefined,
     .signal_count = 0,
+    .last_use = undefined,
 };
 var initialized = false;
 
@@ -124,6 +128,7 @@ fn shutdown_hsa() callconv(.c) void {
     check(hsa.hsa_executable_destroy(runtime.executable), "hsa_executable_destroy");
     runtime.arena.deinit();
     runtime.pinned_buffers.deinit();
+    runtime.last_use.deinit();
     check(hsa.hsa_shut_down(), "hsa_shut_down");
 }
 
@@ -167,6 +172,7 @@ fn ensure_hsa_initialized() void {
     }
     runtime.arena = std.heap.ArenaAllocator.init(runtime.hsa_alloc.allocate());
     runtime.pinned_buffers = .init(std.heap.page_allocator);
+    runtime.last_use = .init(std.heap.page_allocator);
 
     initialized = true;
 }
@@ -294,6 +300,7 @@ export fn gpu_enqueue(
                 const array_device_ptr = runtime.getHostPointer(instance_host_ptr, instance_size) orelse {
                     @panic("cant allocate");
                 };
+                runtime.last_use.put(instance_host_ptr, completion_signal) catch @panic("last_use");
                 kernel_args[i] = @intFromPtr(array_device_ptr);
             } else {
                 const instance_copy = alloc.alloc(u8, instance_size) catch @panic("error allocating!");
@@ -311,6 +318,7 @@ export fn gpu_enqueue(
                     const array_device_ptr = runtime.getHostPointer(array_host_ptr, bytes) orelse {
                         @panic("cant allocate");
                     };
+                    runtime.last_use.put(array_host_ptr, completion_signal) catch @panic("last_use");
                     @memcpy(instance_copy[field.offset..][0..@sizeOf(*anyopaque)], std.mem.asBytes(&array_device_ptr));
                 }
                 kernel_args[i] = @intFromPtr(instance_copy.ptr);
@@ -355,7 +363,20 @@ export fn gpu_enqueue(
     libc.free(@ptrCast(argument_device_ptrs));
 }
 
-export fn gpu_sync() callconv(.c) void {
+export fn gpu_wait(array_host_ptr: ?*anyopaque) callconv(.c) void {
+    if (!initialized) return;
+    if (array_host_ptr) |ptr| {
+        // if cant find our signal, yield it all
+        if (runtime.last_use.get(ptr)) |signal| {
+            _ = hsa.hsa_signal_wait_scacquire(signal, hsa.HSA_SIGNAL_CONDITION_LT, 1, hsa.UINT64_MAX, hsa.HSA_WAIT_STATE_BLOCKED);
+            return;
+        }
+
+        // early return since work is already done!
+        if (runtime.pinned_buffers.contains(ptr)) return;
+    }
+
+    // if an array pointer isnt specified, yield entire queue
     runtime.sync();
 }
 

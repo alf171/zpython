@@ -50,7 +50,7 @@ const PyObject = c.PyObject;
 
 const ExprKind = enum { BinOp, UnaryOp, Compare, Constant, Name, Call, List, Tuple, Subscript, IfExp, Attribute, BoolOp, FString, Lambda, Dict, Unknown };
 
-const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuSync, OpenAt, Read, Close, Cast };
+const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuWait, OpenAt, Read, Close, Cast };
 
 const BoolOp = enum { And, Or };
 
@@ -2019,12 +2019,20 @@ fn walkNamedCall(
 
                 return .{ .operand = .unknown, .type = .none };
             },
-            .GpuSync => {
-                std.debug.assert(c.PyList_Size(args) == 0);
+            .GpuWait => {
+                const size: usize = @intCast(c.PyList_Size(args));
+                std.debug.assert(size == 0 or size == 1);
+                const fc_args = try alloc.alloc(TypedOperand, size);
+                if (size == 1) {
+                    const arg_obj = c.PyList_GetItem(args, 0);
+                    std.debug.assert(arg_obj != null);
+                    const arg = try walkExpr(arg_obj, ir_builder, null, alloc);
+                    fc_args[0] = arg;
+                }
                 try ir_builder.emit(.{ .lir = .{ .function_call = .{
                     .dst = null,
-                    .args = try alloc.alloc(TypedOperand, 0),
-                    .callee = .{ .direct = try alloc.dupe(u8, "gpu_sync") },
+                    .args = fc_args,
+                    .callee = .{ .direct = try alloc.dupe(u8, "gpu_wait") },
                 } } }, alloc);
                 return .{ .operand = .unknown, .type = .none };
             },
@@ -3116,7 +3124,7 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
     if (std.mem.eql(u8, name, "array_empty")) return .ArrayEmpty;
     if (std.mem.eql(u8, name, "lds_alloc")) return .WorkgroupAlloc;
     if (std.mem.eql(u8, name, "workgroup_barrier")) return .WorkgroupBarrier;
-    if (std.mem.eql(u8, name, "gpu_sync")) return .GpuSync;
+    if (std.mem.eql(u8, name, "gpu_wait")) return .GpuWait;
     if (std.mem.eql(u8, name, "cast")) return .Cast;
     return null;
 }

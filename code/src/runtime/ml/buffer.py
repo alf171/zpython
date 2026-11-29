@@ -5,5 +5,5 @@ class Buffer[T]:
         self.data: array[T] = data
 
     def cpu_write(self) -> array[T]:
-        gpu_sync()
+        gpu_wait(self.data)
         return self.data
