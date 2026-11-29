@@ -80,11 +80,14 @@ class Tensor[T]:
         return Tensor._init(self.uop.transpose())
 
     def __getitem__(self, idxs: tuple[i32, i32]) -> T:
-        return evaluate(self.uop)[idxs]
+        data = evaluate(self.uop)
+        gpu_wait(data.data)
+        return data[idxs]
 
-    # yeah this wont work...
     def __setitem__(self, idxs: tuple[i32, i32], value: T) -> None:
-        evaluate(self.uop)[idxs] = value
+        data = evaluate(self.uop) 
+        gpu_wait(data.data)
+        data[idxs] = value
 
     def __gt__(self, other: Tensor[T]) -> Tensor[bool]:
         return Tensor._init(self.uop > other.uop)
@@ -157,6 +160,7 @@ class Tensor[T]:
     def print_shape(self) -> None:
         print("(", end = "")
         realized = evaluate(self.uop)
+        gpu_wait(realized.data)
         print(realized.rows, end=", ")
         print(realized.cols, end="")
         print(")", end="\n")
