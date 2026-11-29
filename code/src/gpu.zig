@@ -26,6 +26,18 @@ pub const GpuRuntime = struct {
     queue: ?*hsa.hsa_queue_t,
     hsa_alloc: HsaAlloc,
     arena: std.heap.ArenaAllocator,
+    // host pointer to gpu pointer
+    pinned_buffers: std.AutoHashMap(*anyopaque, *anyopaque),
+
+    pub fn getHostPointer(self: *@This(), array_host_ptr: ?*anyopaque, bytes: usize) ?*anyopaque {
+        if (self.pinned_buffers.get(array_host_ptr.?)) |ptr| {
+            return ptr;
+        }
+        var array_device_ptr: ?*anyopaque = null;
+        check(hsa.hsa_amd_memory_lock(array_host_ptr, bytes, &runtime.agent, 1, &array_device_ptr), "hsa_amd_memory_lock");
+        self.pinned_buffers.put(array_host_ptr.?, array_device_ptr.?) catch @panic("internal error");
+        return array_device_ptr;
+    }
 };
 
 fn check(status: hsa.hsa_status_t, operation: []const u8) void {
@@ -84,6 +96,7 @@ var runtime: GpuRuntime = .{
     .queue = null,
     .hsa_alloc = .{ .region = .{ .handle = 0 } },
     .arena = undefined,
+    .pinned_buffers = undefined,
 };
 var initialized = false;
 
@@ -93,6 +106,7 @@ fn shutdown_hsa() callconv(.c) void {
     }
     check(hsa.hsa_executable_destroy(runtime.executable), "hsa_executable_destroy");
     runtime.arena.deinit();
+    runtime.pinned_buffers.deinit();
     check(hsa.hsa_shut_down(), "hsa_shut_down");
 }
 
@@ -135,6 +149,7 @@ fn ensure_hsa_initialized() void {
         @panic("No kernarg region found\n");
     }
     runtime.arena = std.heap.ArenaAllocator.init(runtime.hsa_alloc.allocate());
+    runtime.pinned_buffers = .init(std.heap.page_allocator);
 
     initialized = true;
 }
@@ -244,22 +259,32 @@ export fn gpu_launch(
         const layout: ?*const l.GpuInstanceLayout = @ptrFromInt(arg_slots[3 * i + 2]);
         if (byte_count != 0) {
             const instance_host_ptr: *anyopaque = @ptrFromInt(arg_slots[3 * i]);
-            if (layout != null) {
+            const instance_size: usize = @intCast(byte_count);
+            if (layout == null) {
+                const array_device_ptr = runtime.getHostPointer(instance_host_ptr, instance_size) orelse {
+                    @panic("cant allocate");
+                };
+                kernel_args[i] = @intFromPtr(array_device_ptr);
+            } else {
+                const instance_copy = alloc.alloc(u8, instance_size) catch @panic("error allocating!");
+                const instance_bytes: [*]const u8 = @ptrCast(instance_host_ptr);
+                @memcpy(instance_copy, instance_bytes[0..instance_size]);
                 for (0..layout.?.list_field_count) |j| {
                     const field = &layout.?.list_fields[j];
+
                     var array_host_ptr: *anyopaque = undefined;
-                    const instance_bytes: [*c]const u8 = @ptrCast(instance_host_ptr);
                     @memcpy(std.mem.asBytes(&array_host_ptr), instance_bytes[field.offset..][0..@sizeOf(@TypeOf(array_host_ptr))]);
                     const count: u64 = @as(*align(1) const u64, @ptrCast(array_host_ptr)).*;
 
                     const bytes: usize = @sizeOf(u64) + count * field.element_size;
-                    var array_device_ptr: ?*anyopaque = null;
-                    check(hsa.hsa_amd_memory_lock(array_host_ptr, bytes, &runtime.agent, 1, &array_device_ptr), "hsa_amd_memory_lock");
-                    // fprintf(stderr, "list host=%p device=%p\n", array_host_ptr, array_device_ptr);
+
+                    const array_device_ptr = runtime.getHostPointer(array_host_ptr, bytes) orelse {
+                        @panic("cant allocate");
+                    };
+                    @memcpy(instance_copy[field.offset..][0..@sizeOf(*anyopaque)], std.mem.asBytes(&array_device_ptr));
                 }
+                kernel_args[i] = @intFromPtr(instance_copy.ptr);
             }
-            check(hsa.hsa_amd_memory_lock(instance_host_ptr, byte_count, &runtime.agent, 1, &argument_device_ptrs[i]), "hsa_amd_memory_lock");
-            kernel_args[i] = @intFromPtr(argument_device_ptrs[i].?);
         } else {
             kernel_args[i] = arg_slots[3 * i];
         }
@@ -300,7 +325,6 @@ export fn gpu_launch(
         const byte_count: u64 = arg_slots[3 * i + 1];
         if (byte_count != 0) {
             const instance_host_ptr: *anyopaque = @ptrFromInt(arg_slots[3 * i]);
-            check(hsa.hsa_amd_memory_unlock(instance_host_ptr), "hsa_amd_memory_unlock");
             const layout: ?*const l.GpuInstanceLayout = @ptrFromInt(arg_slots[3 * i + 2]);
             if (layout != null) {
                 for (0..layout.?.list_field_count) |j| {
@@ -309,6 +333,8 @@ export fn gpu_launch(
                     @memcpy(std.mem.asBytes(&array_host_ptr), instance_bytes[layout.?.list_fields[j].offset..][0..@sizeOf(@TypeOf(array_host_ptr))]);
                     check(hsa.hsa_amd_memory_unlock(array_host_ptr), "hsa_amd_memory_unlock(array)");
                 }
+            } else {
+                check(hsa.hsa_amd_memory_unlock(instance_host_ptr), "hsa_amd_memory_unlock(array)");
             }
         }
     }
