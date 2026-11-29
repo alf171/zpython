@@ -61,17 +61,22 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
 - Hardware: AMD Radeon 780M (`gfx1103`), Ryzen 9 PRO 8945HS
 - Code: `tst/python/torch/mnist.py` and `src/runtime/ml/*`
 - Run: batch size 8, 60,000 images, 7,500 optimizer steps
-- Result (run `firecracker/232560`): 10.82 seconds, 93% accuracy on last training batch
-- Profile (run `firecracker/232560`): 142,502 launches, 4.02 s total kernel time—fused tiled matmul 1.67 s (42%), tiled matmul 0.43 s (11%), fused subtract/multiply 0.93 s (23%), fused regular matmul 0.23 s (6%), all others 0.77 s (19%)
+- Result: 4.17 s execution (`backend_execute`), with 93.14% training batch accuracy reported at step 7,200
+- Profile (run `firecracker/294370`): 142,502 launches, 2.84 s total kernel time. Matmuls took 1.74 s (61%), including 1.11 s for fused tiled matmul. In-place subtract/multiply took 0.77 s (27%). Other kernels took 0.32 s (11%).
 - WIP (in no order):
   - [x] lds storage + tiling
   - [x] for loop hoisting
   - [x] fewer barriers (**not** load A, wait, load B wait)
   - [x] re-benchmark
-  - [ ] presistent buffer pinning i.e. `hsa_amd_memory_lock` (2.75 s across 915,012 calls)
-  - [ ] queueing launches async (6.41 s across 142,503 waits)
+  - [x] persistent buffer pinning (`hsa_amd_memory_lock`: 0.78 s across 127,515 calls)
+  - [x] queueing launches async (2.68 s across 142,493 profiled signal waits)
+  - [x] in-place SGD (30,000 fewer memory locks than run `firecracker/289162`)
+  - [x] more fusing (matmul/add)
   - [ ] WMMA
-  - [ ] more fusing (matmul/add)
+  - [ ] lower precision
+  - [ ] less mnist hacks
+
+## MATMUL
 
 ```
  1024×1024 FP32      Median    Range over 10 runs

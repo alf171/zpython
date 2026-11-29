@@ -134,9 +134,11 @@ pub const Function = struct {
     next_temp: TempId,
     next_mem: MemoryId,
     // annotation
+    // store annotations directly?
     origin: FunctionType,
     kind: FunctionKind,
     is_inline: bool,
+    gpu_sync: bool,
 
     pub fn nextTemp(self: *@This()) Operand {
         const id = self.next_temp;
@@ -167,6 +169,7 @@ pub const Function = struct {
         origin: FunctionType,
         kind: FunctionKind,
         is_inline: bool,
+        gpu_sync: bool,
         alloc: std.mem.Allocator,
     ) !@This() {
         var blocks = ArrayList(BasicBlock).empty;
@@ -195,6 +198,7 @@ pub const Function = struct {
             .origin = origin,
             .kind = kind,
             .is_inline = is_inline,
+            .gpu_sync = gpu_sync,
         };
     }
 
@@ -264,6 +268,7 @@ pub const Function = struct {
             function.origin,
             function.kind,
             function.is_inline,
+            function.gpu_sync,
             alloc,
         );
         errdefer cloned.deinit(alloc);
@@ -369,4 +374,15 @@ pub const LirFunction = struct {
     origin: FunctionType,
     next_mem: MemoryId,
     blocks: []const LirBasicBlock,
+};
+
+pub const GpuOptions = struct {
+    sync: bool = true,
+};
+
+/// exact names that python uses for reflection
+pub const Decorators = struct {
+    gpu: ?GpuOptions = null,
+    @"inline": bool = false,
+    staticmethod: bool = false,
 };

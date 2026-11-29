@@ -35,6 +35,11 @@ pub fn injectCleanup(program: *Program, alloc: std.mem.Allocator) !void {
         }
         try block.instructions.insert(alloc, index, .{ .lir = .{ .function_call = .{
             .dst = null,
+            .callee = .{ .direct = try alloc.dupe(u8, "gpu_unpin_all") },
+            .args = try alloc.alloc(TypedOperand, 0),
+        } } });
+        try block.instructions.insert(alloc, index, .{ .lir = .{ .function_call = .{
+            .dst = null,
             .callee = .{ .direct = try alloc.dupe(u8, "arena_free") },
             .args = try alloc.alloc(TypedOperand, 0),
         } } });

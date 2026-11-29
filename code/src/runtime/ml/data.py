@@ -148,6 +148,11 @@ class TensorData[T]:
         _sub_mul_gpu(res, self, b, c, (self.cols, self.rows, 1))
         return res
 
+    # can we do this abstraction better...
+    def sub_mul_inplace(self, b: TensorData[T], c: TensorData[T]) -> None:
+        zero: T = 0
+        _sub_mul_gpu(self, self, b, c, (self.cols, self.rows, 1))
+
     def __truediv__(self, other: TensorData[T]) -> TensorData[T]:
         zero: T = 0
         res = TensorData.empty((self.rows, self.cols), zero)

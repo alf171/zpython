@@ -183,6 +183,7 @@ pub const Instruction = union(enum) {
         args: []TypedOperand,
         work_items: TypedOperand,
         workgroup_size: ?TypedOperand,
+        sync: bool,
     },
     /// gpu method
     global_idx: struct {
@@ -827,6 +828,7 @@ pub const Instruction = union(enum) {
                     .args = args,
                     .work_items = try gl.work_items.clone(alloc),
                     .workgroup_size = if (gl.workgroup_size) |ws| try ws.clone(alloc) else null,
+                    .sync = gl.sync,
                 } };
             },
             .workgroup_alloc => |wa| .{ .workgroup_alloc = .{

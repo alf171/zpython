@@ -25,25 +25,28 @@ class MNIST:
         self.batch_size = batch_size
         self.pixels: array[char] = array_empty(784 * batch_size)
         self.label: array[char] = array_empty(1 * batch_size)
+        # cache array batches
+        self.values: array[f32] = array_empty(784 * self.batch_size)
+        self.targets: array[f32] = array_empty(10 * self.batch_size)
 
     # missing `cast` and `onehot` primatives
     def next(self) -> tuple[Tensor[f32], Tensor[f32]]:
         self.images.readinto(self.pixels)
         self.labels.readinto(self.label)
 
-        values: array[f32] = array_empty(784 * self.batch_size)
+        # FIXME: this shouldnt be needed
+        gpu_sync()
         for i in range(784 * self.batch_size):
             # should this div be on the gpu
-            values[i] = f32(self.pixels[i]) / f32(255)
+            self.values[i] = f32(self.pixels[i]) / f32(255)
 
-        targets: array[f32] = array_empty(10 * self.batch_size)
         for i in range(10 * self.batch_size):
-            targets[i] = f32(0)
+            self.targets[i] = f32(0)
         for row in range(self.batch_size):
-            targets[row * 10 + i32(self.label[row])] = f32(1)
+            self.targets[row * 10 + i32(self.label[row])] = f32(1)
 
         self.position += self.batch_size
-        return Tensor(values, (self.batch_size,784)),Tensor(targets, (self.batch_size, 10))
+        return Tensor(self.values, (self.batch_size,784)),Tensor(self.targets, (self.batch_size, 10))
 
     def close(self) -> None:
         self.images.close()

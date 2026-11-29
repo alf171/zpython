@@ -55,7 +55,7 @@ def mul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
     col = global_id(1)
     out.store(row, col, a.load(row, col) * b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 # column major
 def sub_mul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U], c: TensorData[U]) -> None:
     col = global_id(0)
@@ -68,7 +68,7 @@ def div[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
     col = global_id(1)
     out.store(row, col, a.load(row, col) / b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 # (i, j) @ (j,k) = (i,k)
 # column major
 def matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
@@ -82,7 +82,7 @@ def matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
     # (i, k)
     out.store(i, k, acc)
 
-@gpu
+@gpu(sync=False)
 # (i, j) @ (j,k) = (i,k)
 def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) -> None:
     TILE: i32 = 8
@@ -124,7 +124,7 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
     # (i, k)
     out.store(row, col, acc)
 
-@gpu
+@gpu(sync=False)
 # (i, j) @ (j,k) = (i,k)
 # column major
 def add_matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U], c: TensorData[U]) -> None:
@@ -138,7 +138,7 @@ def add_matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U], c: Ten
     # (i, k)
     out.store(i, k, acc + c.load(i, k))
 
-@gpu
+@gpu(sync=False)
 # (i, j) @ (j,k) = (i,k)
 def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32], c: TensorData[f32]) -> None:
     TILE: i32 = 8
@@ -187,7 +187,7 @@ def where[U](out: TensorData[U], mask: TensorData[bool], a: TensorData[U], b: Te
     value = a.load(row, col) if mask.load(row, col) else b.load(row, col)
     out.store(row, col, value)
 
-@gpu
+@gpu(sync=False)
 def where_gt[T, U](out: TensorData[T], a: TensorData[U], b: TensorData[U], x: TensorData[T], y: TensorData[T]) -> None:
     row = global_id(0)
     col = global_id(1)
@@ -202,7 +202,7 @@ def exp[U](out: array[U], a: array[U]) -> None:
     log2_e: f32 = 1.4426950408889634
     out[i] = exp2(a[i] * log2_e)
 
-@gpu
+@gpu(sync=False)
 def sum_cols[U](out: array[U], a: TensorData[U]) -> None:
     col = global_id(0)
     total: U = 0

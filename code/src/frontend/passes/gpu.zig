@@ -294,7 +294,10 @@ fn rewriteFunction(
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                         .dst = null,
                         .args = try new_args.toOwnedSlice(alloc),
-                        .callee = .{ .direct = try alloc.dupe(u8, "gpu_launch") },
+                        .callee = .{ .direct = if (gl.sync)
+                            try alloc.dupe(u8, "gpu_launch")
+                        else
+                            try alloc.dupe(u8, "gpu_enqueue") },
                     } } });
 
                     instruction.deinit(alloc);

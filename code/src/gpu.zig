@@ -28,6 +28,9 @@ pub const GpuRuntime = struct {
     arena: std.heap.ArenaAllocator,
     // host pointer to gpu pointer
     pinned_buffers: std.AutoHashMap(*anyopaque, *anyopaque),
+    // used to avoid yielding work
+    pending_signals: [16]hsa.hsa_signal_t,
+    signal_count: usize,
 
     pub fn getHostPointer(self: *@This(), array_host_ptr: ?*anyopaque, bytes: usize) ?*anyopaque {
         if (self.pinned_buffers.get(array_host_ptr.?)) |ptr| {
@@ -37,6 +40,17 @@ pub const GpuRuntime = struct {
         check(hsa.hsa_amd_memory_lock(array_host_ptr, bytes, &runtime.agent, 1, &array_device_ptr), "hsa_amd_memory_lock");
         self.pinned_buffers.put(array_host_ptr.?, array_device_ptr.?) catch @panic("internal error");
         return array_device_ptr;
+    }
+
+    pub fn sync(self: *@This()) void {
+        if (self.signal_count == 0) return;
+
+        for (self.pending_signals[0..self.signal_count]) |signal| {
+            _ = hsa.hsa_signal_wait_scacquire(signal, hsa.HSA_SIGNAL_CONDITION_LT, 1, hsa.UINT64_MAX, hsa.HSA_WAIT_STATE_BLOCKED);
+            check(hsa.hsa_signal_destroy(signal), "hsa_signal_destroy");
+        }
+        self.signal_count = 0;
+        _ = self.arena.reset(.retain_capacity);
     }
 };
 
@@ -97,10 +111,13 @@ var runtime: GpuRuntime = .{
     .hsa_alloc = .{ .region = .{ .handle = 0 } },
     .arena = undefined,
     .pinned_buffers = undefined,
+    .pending_signals = undefined,
+    .signal_count = 0,
 };
 var initialized = false;
 
 fn shutdown_hsa() callconv(.c) void {
+    gpu_unpin_all();
     if (runtime.queue != null) {
         check(hsa.hsa_queue_destroy(runtime.queue), "hsa_queue_destroy");
     }
@@ -155,6 +172,17 @@ fn ensure_hsa_initialized() void {
 }
 
 export fn gpu_launch(
+    arg_slots: [*]const u64,
+    arg_count: u64,
+    workitems: [*]const u64,
+    kernel_name_slots: [*]const i64,
+    workgroup_items: ?[*]const u64,
+) callconv(.c) void {
+    gpu_enqueue(arg_slots, arg_count, workitems, kernel_name_slots, workgroup_items);
+    runtime.sync();
+}
+
+export fn gpu_enqueue(
     arg_slots: [*]const u64,
     arg_count: u64,
     workitems: [*]const u64,
@@ -237,11 +265,13 @@ export fn gpu_launch(
     check(hsa.hsa_signal_create(1, 0, null, &completion_signal), "hsa_signal_create");
     // fprintf(stderr, "Created queue: id=%ld size=%u signal=%lu\n", shared_queue->id, shared_queue->size, completion_signal.handle);
 
+    if (runtime.signal_count >= @min(runtime.pending_signals.len, runtime.queue.?.size)) {
+        runtime.sync();
+    }
     const alloc = runtime.arena.allocator();
     const kernel_args = alloc.alloc(u64, @intCast(arg_count)) catch {
         @panic("kernel allocation failed");
     };
-    defer _ = runtime.arena.reset(.retain_capacity);
     // const argument_device_ptrs: [*c]?*anyopaque = libc.calloc(arg_count, @sizeOf(argument_device_ptrs));
     const argument_device_ptrs: [*c]?*anyopaque = @ptrCast(@alignCast(libc.calloc(@intCast(arg_count), @sizeOf(?*anyopaque)) orelse {
         @panic("calloc failed");
@@ -310,35 +340,32 @@ export fn gpu_launch(
     packet.kernel_object = kernel_object;
     packet.kernarg_address = kernel_args.ptr;
     packet.completion_signal = completion_signal;
+    runtime.pending_signals[runtime.signal_count] = completion_signal;
+    runtime.signal_count += 1;
 
     const header: u16 =
         (hsa.HSA_PACKET_TYPE_KERNEL_DISPATCH << hsa.HSA_PACKET_HEADER_TYPE) |
         (hsa.HSA_FENCE_SCOPE_SYSTEM << hsa.HSA_PACKET_HEADER_ACQUIRE_FENCE_SCOPE) |
-        (hsa.HSA_FENCE_SCOPE_SYSTEM << hsa.HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE);
+        (hsa.HSA_FENCE_SCOPE_SYSTEM << hsa.HSA_PACKET_HEADER_RELEASE_FENCE_SCOPE) |
+        (@as(u16, 1) << hsa.HSA_PACKET_HEADER_BARRIER);
 
     @atomicStore(u16, &packet.unnamed_0.unnamed_0.header, header, .release);
 
     hsa.hsa_signal_store_screlease(runtime.queue.?.doorbell_signal, @intCast(packet_id));
-    _ = hsa.hsa_signal_wait_scacquire(completion_signal, hsa.HSA_SIGNAL_CONDITION_LT, 1, hsa.UINT64_MAX, hsa.HSA_WAIT_STATE_BLOCKED);
-
-    for (0..arg_count) |i| {
-        const byte_count: u64 = arg_slots[3 * i + 1];
-        if (byte_count != 0) {
-            const instance_host_ptr: *anyopaque = @ptrFromInt(arg_slots[3 * i]);
-            const layout: ?*const l.GpuInstanceLayout = @ptrFromInt(arg_slots[3 * i + 2]);
-            if (layout != null) {
-                for (0..layout.?.list_field_count) |j| {
-                    var array_host_ptr: *anyopaque = undefined;
-                    var instance_bytes: [*]const u8 = @ptrCast(instance_host_ptr);
-                    @memcpy(std.mem.asBytes(&array_host_ptr), instance_bytes[layout.?.list_fields[j].offset..][0..@sizeOf(@TypeOf(array_host_ptr))]);
-                    check(hsa.hsa_amd_memory_unlock(array_host_ptr), "hsa_amd_memory_unlock(array)");
-                }
-            } else {
-                check(hsa.hsa_amd_memory_unlock(instance_host_ptr), "hsa_amd_memory_unlock(array)");
-            }
-        }
-    }
     libc.free(@ptrCast(argument_device_ptrs));
+}
 
-    check(hsa.hsa_signal_destroy(completion_signal), "hsa_signal_destroy");
+export fn gpu_sync() callconv(.c) void {
+    runtime.sync();
+}
+
+export fn gpu_unpin_all() callconv(.c) void {
+    if (!initialized) return;
+    runtime.sync();
+
+    var it = runtime.pinned_buffers.iterator();
+    while (it.next()) |entry| {
+        check(hsa.hsa_amd_memory_unlock(entry.key_ptr.*), "hsa_amd_memory_unlock(array)");
+    }
+    runtime.pinned_buffers.clearRetainingCapacity();
 }

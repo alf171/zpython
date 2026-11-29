@@ -8,6 +8,7 @@ const TypeInfo = @import("common").types.TypeInfo;
 const Param = @import("common").function.Param;
 const ParsedConstant = @import("common").function.ParsedConstant;
 const Function = @import("common").function.Function;
+const Decorators = @import("common").function.Decorators;
 const FunctionKind = @import("common").function.FunctionKind;
 const ConstValue = @import("common").ir.ConstValue;
 const ValueRef = @import("common").ir.ValueRef;
@@ -291,7 +292,7 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
     //     .{ func_name, irBuilder.current_module_name },
     // );
 
-    const is_static = try hasDecorator(stmt, "staticmethod");
+    const decorators = try parseDecorators(stmt);
     // type params (generics)
     var type_params: ArrayList(TypeParam) = .empty;
     errdefer {
@@ -301,7 +302,7 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
         type_params.deinit(alloc);
     }
     if (class_id) |id| {
-        if (!is_static) {
+        if (!decorators.staticmethod) {
             const class = ir_builder.getClass(id);
 
             for (class.kind.record.type_params) |*type_param| {
@@ -337,7 +338,7 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
         std.debug.assert(annotation != null);
 
         // only param 0 for classes becomes instance
-        const arg_type: TypeInfo = if (class_id == null or is_static or i != 0)
+        const arg_type: TypeInfo = if (class_id == null or decorators.staticmethod or i != 0)
             try parseTypeAnnotation(annotation, ir_builder, alloc)
         else instance: {
             const class = ir_builder.getClass(class_id.?);
@@ -377,15 +378,14 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
         params.items[param_index].default = try parseConstant(value_obj, param.type, alloc);
     }
 
-    // return type
-    const returns = c.PyObject_GetAttrString(stmt, "returns");
-    const return_type = try parseTypeAnnotation(returns, ir_builder, alloc);
     // walk annotation to get function kind
-    const kind: FunctionKind = if (try hasDecorator(stmt, "gpu"))
+    const kind: FunctionKind = if (decorators.gpu != null)
         .gpu_kernel
     else
         .host;
-    const is_inline = try hasDecorator(stmt, "inline");
+    // return type
+    const returns = c.PyObject_GetAttrString(stmt, "returns");
+    const return_type = try parseTypeAnnotation(returns, ir_builder, alloc);
 
     // append class name onto its methods
     const definition_name = if (class_id) |id| blk: {
@@ -405,7 +405,8 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
         return_type,
         ir_builder.function_origin,
         kind,
-        is_inline,
+        decorators.@"inline",
+        if (decorators.gpu) |gpu| gpu.sync else true,
         alloc,
     ));
     if (class_id) |id| {
@@ -414,7 +415,7 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
             .name = try alloc.dupe(u8, func_name),
             .function_id = function.id,
             .function_label = try alloc.dupe(u8, function.label),
-            .is_static = is_static,
+            .is_static = decorators.staticmethod,
         });
     }
 }
@@ -700,23 +701,58 @@ pub fn parseTypeParams(stmt: *PyObject, start_id: u32, alloc: std.mem.Allocator)
     return result;
 }
 
-pub fn hasDecorator(stmt: *PyObject, target_decorator: []const u8) !bool {
+// Call(func=Name(id='gpu', ctx=Load()), keywords=[keyword(arg='sync', value=Constant(value=False))])
+pub fn parseDecorators(stmt: *PyObject) !Decorators {
     const decorators = PyObject.GetAttrString(stmt, "decorator_list");
     std.debug.assert(decorators != null);
+    var result: Decorators = .{};
     for (0..@intCast(c.PyList_Size(decorators))) |i| {
         const decorator = c.PyList_GetItem(decorators, @intCast(i));
         std.debug.assert(decorator != null);
 
-        if (!std.mem.eql(u8, getPyType(decorator), "Name")) {
-            return error.InvalidDecorator;
-        }
-        const id_obj = PyObject.GetAttrString(decorator, "id");
+        const t = getPyType(decorator);
+        const is_call = std.mem.eql(u8, t, "Call");
+        const name_node = if (is_call) PyObject.GetAttrString(decorator, "func") else decorator;
+        std.debug.assert(name_node != null);
+        const id_obj = PyObject.GetAttrString(name_node, "id");
         std.debug.assert(id_obj != null);
         const raw_name = c.PyUnicode_AsUTF8(id_obj);
         std.debug.assert(raw_name != null);
-        if (std.mem.eql(u8, std.mem.span(raw_name), target_decorator)) {
-            return true;
+        const name = std.mem.span(raw_name);
+
+        var matched = false;
+        inline for (std.meta.fields(Decorators)) |field| {
+            if (std.mem.eql(u8, name, field.name)) {
+                matched = true;
+                const slot = &@field(result, field.name);
+                switch (field.type) {
+                    bool => {
+                        if (is_call or slot.*) return error.InvalidDecorator;
+                        slot.* = true;
+                    },
+                    else => {
+                        if (slot.* != null) return error.InvalidDecorator;
+                        slot.* = blk: {
+                            if (!is_call) break :blk .{};
+                            const keywords = PyObject.GetAttrString(decorator, "keywords");
+                            std.debug.assert(keywords != null);
+                            switch (c.PyList_Size(keywords)) {
+                                0 => break :blk .{},
+                                1 => {},
+                                else => return error.InvalidDecorator,
+                            }
+                            const keyword = c.PyList_GetItem(keywords, @intCast(0));
+                            std.debug.assert(keyword != null);
+                            const constant = PyObject.GetAttrString(keyword, "value") orelse return error.InvalidDecorator;
+                            const value = PyObject.GetAttrString(constant, "value") orelse return error.InvalidDecorator;
+                            if (!std.mem.eql(u8, getPyType(value), "bool")) return error.InvalidDecorator;
+                            break :blk .{ .sync = c.PyObject_IsTrue(value) == 1 };
+                        };
+                    },
+                }
+            }
         }
+        if (!matched) return error.InvalidDecorator;
     }
-    return false;
+    return result;
 }

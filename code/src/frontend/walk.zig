@@ -6,7 +6,7 @@ const getStmtKind = @import("python.zig").getStmtKind;
 const getPyType = @import("python.zig").getPyType;
 const printAstDump = @import("python.zig").printAstDump;
 const parseTypeParams = @import("python.zig").parseTypeParams;
-const hasDecorator = @import("python.zig").hasDecorator;
+const parseDecorators = @import("python.zig").parseDecorators;
 const parseTypeAnnotation = @import("python.zig").parseTypeAnnotation;
 const parseConstant = @import("python.zig").parseConstant;
 const makeStringLiteral = @import("python.zig").makeStringLiteral;
@@ -50,7 +50,7 @@ const PyObject = c.PyObject;
 
 const ExprKind = enum { BinOp, UnaryOp, Compare, Constant, Name, Call, List, Tuple, Subscript, IfExp, Attribute, BoolOp, FString, Lambda, Dict, Unknown };
 
-const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, OpenAt, Read, Close, Cast };
+const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuSync, OpenAt, Read, Close, Cast };
 
 const BoolOp = enum { And, Or };
 
@@ -1157,6 +1157,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 ir_builder.function_origin,
                 .host,
                 false,
+                false,
                 alloc,
             );
             try ir_builder.program.functions.append(alloc, function);
@@ -2016,6 +2017,15 @@ fn walkNamedCall(
                 } }, alloc);
                 try ir_builder.emit(.{ .lir = .s_barrier }, alloc);
 
+                return .{ .operand = .unknown, .type = .none };
+            },
+            .GpuSync => {
+                std.debug.assert(c.PyList_Size(args) == 0);
+                try ir_builder.emit(.{ .lir = .{ .function_call = .{
+                    .dst = null,
+                    .args = try alloc.alloc(TypedOperand, 0),
+                    .callee = .{ .direct = try alloc.dupe(u8, "gpu_sync") },
+                } } }, alloc);
                 return .{ .operand = .unknown, .type = .none };
             },
             .Cast => {
@@ -2936,6 +2946,7 @@ fn emitResolvedCall(
                 .args = gpu_args,
                 .work_items = work_items,
                 .workgroup_size = workgroup_size,
+                .sync = function.gpu_sync,
             },
         }, alloc);
         return .{ .operand = .unknown, .type = .none };
@@ -3105,6 +3116,7 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
     if (std.mem.eql(u8, name, "array_empty")) return .ArrayEmpty;
     if (std.mem.eql(u8, name, "lds_alloc")) return .WorkgroupAlloc;
     if (std.mem.eql(u8, name, "workgroup_barrier")) return .WorkgroupBarrier;
+    if (std.mem.eql(u8, name, "gpu_sync")) return .GpuSync;
     if (std.mem.eql(u8, name, "cast")) return .Cast;
     return null;
 }
