@@ -43,7 +43,9 @@ class Uop[T]():
         return Uop.from_data(data)
 
     def __print__(self, end:str="\n") -> None:
-        print(evaluate(self), end=end)
+        realized = evaluate(self)
+        gpu_wait(realized.data)
+        print(realized, end=end)
 
     def __gt__(self, other: Uop[T]) -> Uop[bool]:
         return Uop([self, other], Ops.GT, self.shape, 0)

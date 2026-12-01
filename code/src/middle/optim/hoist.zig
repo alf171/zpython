@@ -11,6 +11,44 @@ const RegisterOperands = @import("common").alloc.RegisterOperands;
 const LocalId = @import("common").ir.LocalId;
 const Instruction = @import("common").mir.Instruction;
 const SeenValue = @import("common").ir.SeenValue;
+const TypeInfo = @import("common").types.TypeInfo;
+
+const LoopWrites = struct {
+    global: bool = false,
+    lds: bool = false,
+
+    pub fn mayAlias(self: @This(), t: TypeInfo) bool {
+        return switch (t) {
+            .instance, .array => self.global,
+            .lds_ptr => self.lds,
+            else => true,
+        };
+    }
+};
+
+fn loopWriteEffects(header: *const Block, body: *const Block) LoopWrites {
+    var writes: LoopWrites = .{};
+    for ([_]*const Block{ header, body }) |block| {
+        for (block.instructions.items) |instruction| {
+            switch (instruction) {
+                .phi => {},
+                .lir => |lir| switch (lir) {
+                    .store_offset => |store| {
+                        switch (store.dst.type) {
+                            .instance, .array => writes.global = true,
+                            .lds_ptr => writes.lds = true,
+                            else => return .{ .global = true, .lds = true },
+                        }
+                    },
+                    .load_offset, .load_local, .store_local, .binop, .unaryop, .move, .cast, .select, .jump, .branch, .waitcnt, .s_barrier => {},
+                    else => return .{ .global = true, .lds = true },
+                },
+                else => return .{ .global = true, .lds = true },
+            }
+        }
+    }
+    return writes;
+}
 
 /// run loop invariant code motion
 pub fn run(program: *Program, alloc: std.mem.Allocator) !void {
@@ -63,13 +101,15 @@ fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
 
         // fold load_offset
         var i: usize = 0;
+        const writes = loopWriteEffects(block1, body_block);
         while (i < body_block.instructions.items.len) {
             const instruction = body_block.instructions.items[i];
             const dst: ?Operand = switch (instruction) {
                 .lir => |lir| switch (lir) {
-                    // FIXME: if there is a memory store or function call, this hoist isnt safe :/
-                    .load_offset => null,
-                    // .load_offset => |lo| if (lo.offset == .constant and !defined_in_loop.contains(lo.src.operand)) lo.dst.operand else null,
+                    .load_offset => |lo| if (lo.offset == .constant and !defined_in_loop.contains(lo.src.operand) and !writes.mayAlias(lo.src.type))
+                        lo.dst.operand
+                    else
+                        null,
                     .binop => |bop| blk: {
                         if (bop.op == .bop and (bop.op.bop == .add or bop.op.bop == .mul) and !defined_in_loop.contains(bop.lhs.operand) and !defined_in_loop.contains(bop.rhs.operand)) {
                             break :blk bop.dst.operand;

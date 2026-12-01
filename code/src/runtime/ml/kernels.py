@@ -1,55 +1,55 @@
 from ml.data import TensorData
 from ml.indexing import index_2d
 
-@gpu
+@gpu(sync=False)
 def gt[U](out: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) > b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def ge[U](out: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) >= b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def lt[U](out: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) < b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def le[U](out: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) <= b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def eq[U](out: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) == b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def ne[U](out: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) != b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def add[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) + b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def sub[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
     out.store(row, col, a.load(row, col) - b.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def mul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
@@ -102,8 +102,12 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
     # FIXME: while k0 < a.cols is slower than saving a.cols in a variable.. need to improve hoist
     cols = a.cols
     while k0 < cols:
-        tile_a[slot] = a.load(row, k0 + lr)
-        tile_b[slot] = b.load(k0 + lc, col)
+        # load a, b
+        a_val = a.load(row, k0 + lr)
+        b_val = b.load(k0 + lc, col)
+        # store a, b
+        tile_a[slot] = a_val
+        tile_b[slot] = b_val
         workgroup_barrier()
 
         # FIXME: manually unroll this loop
@@ -158,8 +162,12 @@ def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]
     # FIXME: while k0 < a.cols is slower than saving a.cols in a variable.. need to improve hoist
     cols = a.cols
     while k0 < cols:
-        tile_a[slot] = a.load(row, k0 + lr)
-        tile_b[slot] = b.load(k0 + lc, col)
+        # load a, b
+        a_val = a.load(row, k0 + lr)
+        b_val = b.load(k0 + lc, col)
+        # store a, b
+        tile_a[slot] = a_val
+        tile_b[slot] = b_val
         workgroup_barrier()
 
         # FIXME: manually unroll this loop
@@ -180,7 +188,7 @@ def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]
     # (i, k)
     out.store(row, col, acc + c.load(row, col))
 
-@gpu
+@gpu(sync=False)
 def where[U](out: TensorData[U], mask: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:
     row = global_id(0)
     col = global_id(1)
@@ -195,7 +203,7 @@ def where_gt[T, U](out: TensorData[T], a: TensorData[U], b: TensorData[U], x: Te
     value = x.load(row, col) if condition else y.load(row, col)
     out.store(row, col, value)
 
-@gpu
+@gpu(sync=False)
 # a bit hacky for rdna3 :)
 def exp[U](out: array[U], a: array[U]) -> None:
     i = global_id(0)
@@ -212,7 +220,7 @@ def sum_cols[U](out: array[U], a: TensorData[U]) -> None:
 
     out[col] = total
 
-@gpu
+@gpu(sync=False)
 def sum_rows[U](out: array[U], a: TensorData[U]) -> None:
     row = global_id(0)
     total: U = 0
@@ -222,7 +230,7 @@ def sum_rows[U](out: array[U], a: TensorData[U]) -> None:
 
     out[row] = total
 
-@gpu
+@gpu(sync=False)
 def max_cols[U](out: array[U], a: TensorData[U]) -> None:
     col = global_id(0)
     best: U = a.load(0, col)
@@ -232,7 +240,7 @@ def max_cols[U](out: array[U], a: TensorData[U]) -> None:
 
     out[col] = best
 
-@gpu
+@gpu(sync=False)
 def max_rows[U](out: array[U], a: TensorData[U]) -> None:
     row = global_id(0)
     best: U = a.load(row, 0)
@@ -242,7 +250,7 @@ def max_rows[U](out: array[U], a: TensorData[U]) -> None:
 
     out[row] = best
 
-@gpu
+@gpu(sync=False)
 def argmax_cols[U](out: array[i32], a: TensorData[U]) -> None:
     col = global_id(0)
     best: U = a.load(0, col)
@@ -257,7 +265,7 @@ def argmax_cols[U](out: array[i32], a: TensorData[U]) -> None:
 
     out[col] = best_index
 
-@gpu
+@gpu(sync=False)
 def argmax_rows[U](out: array[i32], a: TensorData[U]) -> None:
     row = global_id(0)
     best: U = a.load(row, 0)
