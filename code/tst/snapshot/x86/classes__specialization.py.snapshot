@@ -30,7 +30,7 @@ def run() -> None:
 run()
 
 performance report: (ORIGIN=user)
-number of asm lines: 591
+number of asm lines: 592
 mov count: 388
 memory load count: 70
 memory store count: 130
@@ -38,7 +38,7 @@ conditional jumps: 0
 unconditional jumps: 8
 comparisons: 0
 returns: 8
-call count: 69
+call count: 70
 spill rounds: 6
 
 actual output:

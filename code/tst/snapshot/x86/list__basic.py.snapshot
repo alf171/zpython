@@ -15,7 +15,7 @@ print("\n", end="")
 print(items)
 
 performance report: (ORIGIN=user)
-number of asm lines: 249
+number of asm lines: 250
 mov count: 181
 memory load count: 15
 memory store count: 39
@@ -23,7 +23,7 @@ conditional jumps: 1
 unconditional jumps: 4
 comparisons: 2
 returns: 1
-call count: 41
+call count: 42
 spill rounds: 2
 
 actual output:

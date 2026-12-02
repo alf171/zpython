@@ -12,7 +12,7 @@ print(b is None)
 print(b is not None)
 
 performance report: (ORIGIN=user)
-number of asm lines: 268
+number of asm lines: 269
 mov count: 202
 memory load count: 6
 memory store count: 46
@@ -20,7 +20,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 4
 returns: 1
-call count: 42
+call count: 43
 spill rounds: 0
 
 actual output:

@@ -6,7 +6,7 @@ zero: f32 = 0.0
 print(type(zero))
 
 performance report: (ORIGIN=user)
-number of asm lines: 88
+number of asm lines: 89
 mov count: 57
 memory load count: 7
 memory store count: 18
@@ -14,7 +14,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 13
+call count: 14
 spill rounds: 1
 
 actual output:

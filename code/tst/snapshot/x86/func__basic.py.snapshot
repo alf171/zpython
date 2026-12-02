@@ -14,7 +14,7 @@ y = g(f_temp, False)
 print(y)
 
 performance report: (ORIGIN=user)
-number of asm lines: 91
+number of asm lines: 92
 mov count: 29
 memory load count: 18
 memory store count: 21
@@ -22,7 +22,7 @@ conditional jumps: 1
 unconditional jumps: 6
 comparisons: 1
 returns: 3
-call count: 7
+call count: 8
 spill rounds: 0
 
 actual output:

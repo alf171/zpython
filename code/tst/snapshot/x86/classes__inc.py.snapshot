@@ -12,7 +12,7 @@ counter.inc()
 print(counter.value)
 
 performance report: (ORIGIN=user)
-number of asm lines: 91
+number of asm lines: 92
 mov count: 33
 memory load count: 20
 memory store count: 23
@@ -20,7 +20,7 @@ conditional jumps: 0
 unconditional jumps: 3
 comparisons: 0
 returns: 3
-call count: 9
+call count: 10
 spill rounds: 0
 
 actual output:

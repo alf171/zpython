@@ -14,7 +14,7 @@ d = c[0]
 print(type(d))
 
 performance report: (ORIGIN=user)
-number of asm lines: 227
+number of asm lines: 228
 mov count: 146
 memory load count: 20
 memory store count: 51
@@ -22,7 +22,7 @@ conditional jumps: 0
 unconditional jumps: 3
 comparisons: 0
 returns: 3
-call count: 28
+call count: 29
 spill rounds: 2
 
 actual output:

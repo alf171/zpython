@@ -225,6 +225,7 @@ main_L0:
 	movq %r12, %rdi
 	movq %r13, %rsi
 	callq _tensor__Tensor____print____bool
+	callq gpu_unpin_all
 	callq arena_free
 	movq $0, %rax
 	jmp main_epilogue
@@ -457,7 +458,7 @@ _random__randn:
 	pushq %r15
 _random__randn_L0:
 	callq _random__uniform
-	movq %xmm0, -16(%rbp)
+	movq %xmm0, -8(%rbp)
 	callq _random__uniform
 	movq %xmm0, -32(%rbp)
 	movabsq $4611686018427387904, %r11
@@ -466,11 +467,11 @@ _random__randn_L0:
 	movabsq $0x8000000000000000, %r11
 	movq %r11, %xmm15
 	 xorpd %xmm15, %xmm0
-	movq %xmm0, -8(%rbp)
-	movq -16(%rbp), %xmm0
+	movq %xmm0, -16(%rbp)
+	movq -8(%rbp), %xmm0
 	callq log
 	movsd %xmm0, %xmm1
-	movq -8(%rbp), %xmm0
+	movq -16(%rbp), %xmm0
 	mulsd %xmm1, %xmm0
 	 movq %xmm0, %xmm0
 	sqrtsd %xmm0, %xmm0
@@ -636,14 +637,14 @@ _mnist__MNIST____init___L0:
 	movq %r12, %rdi
 	movq %r14, %rsi
 	callq _file__File____init__
-	movq %r12, 24(%rbx)
+	movq %r12, 40(%rbx)
 	movq $4, %rdi
 	callq arena_malloc
 	movq %rax, %r12
 	movq %r12, %rdi
 	movq %r13, %rsi
 	callq _file__File____init__
-	movq %r12, 32(%rbx)
+	movq %r12, 48(%rbx)
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
@@ -656,10 +657,10 @@ _mnist__MNIST____init___L0:
 	movq %rax, %r12
 	movq $8, %rdi
 	movq %rdi, 0(%r12)
-	movq 24(%rbx), %rdi
+	movq 40(%rbx), %rdi
 	movq -8(%rbp), %rsi
 	callq _file__File__readinto
-	movq 32(%rbx), %rdi
+	movq 48(%rbx), %rdi
 	movq %r12, %rsi
 	callq _file__File__readinto
 	movq -8(%rbp), %rdi
@@ -796,11 +797,11 @@ _mnist__MNIST____init___L6:
 	movq $4, %rsi
 	callq _mnist__be32
 	movq %rax, %rdi
-	movq %rdi, 40(%rbx)
+	movq %rdi, 56(%rbx)
 	movq $0, %rdi
 	movq %rdi, 0(%rbx)
 	movq -16(%rbp), %rdi
-	movl %edi, 48(%rbx)
+	movl %edi, 64(%rbx)
 	movq $784, %rsi
 	movq -16(%rbp), %rdi
 	movq %rsi, %r12
@@ -819,6 +820,44 @@ _mnist__MNIST____init___L6:
 	movq -16(%rbp), %rdi
 	movq %rdi, 0(%rsi)
 	movq %rsi, 16(%rbx)
+	movq $784, %rsi
+	movslq 64(%rbx), %rdi
+	movq %rsi, %r12
+	imulq %rdi, %r12
+	movq $4, %rdi
+	movq %r12, %rsi
+	imulq %rdi, %rsi
+	movq $8, %rdi
+	addq %rsi, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq %r12, 0(%r13)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _buffer__Buffer____init____f32
+	movq %r12, 24(%rbx)
+	movq $10, %rsi
+	movslq 64(%rbx), %rdi
+	movq %rsi, %r12
+	imulq %rdi, %r12
+	movq $4, %rdi
+	movq %r12, %rsi
+	imulq %rdi, %rsi
+	movq $8, %rdi
+	addq %rsi, %rdi
+	callq arena_malloc
+	movq %rax, %r13
+	movq %r12, 0(%r13)
+	movq $8, %rdi
+	callq arena_malloc
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r13, %rsi
+	callq _buffer__Buffer____init____f32
+	movq %r12, 32(%rbx)
 	jmp _mnist__MNIST____init___epilogue
 _mnist__MNIST____init___epilogue:
 	popq %r15
@@ -843,28 +882,21 @@ _mnist__MNIST__next:
 	pushq %r15
 _mnist__MNIST__next_L0:
 	movq %rdi, %rbx
-	movq 24(%rbx), %rdi
+	movq 40(%rbx), %rdi
 	movq 8(%rbx), %rsi
 	callq _file__File__readinto
-	movq 32(%rbx), %rdi
+	movq 48(%rbx), %rdi
 	movq 16(%rbx), %rsi
 	callq _file__File__readinto
-	movq $784, %rsi
-	movslq 48(%rbx), %rdi
-	movq %rsi, %r12
-	imulq %rdi, %r12
-	movq $4, %rdi
-	movq %r12, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	callq arena_malloc
+	movq 24(%rbx), %rdi
+	callq _buffer__Buffer__cpu_write__f32
 	movq %rax, %rdi
 	movq %rdi, -8(%rbp)
-	movq -8(%rbp), %rdi
-	movq %r12, 0(%rdi)
+	movq 32(%rbx), %rdi
+	callq _buffer__Buffer__cpu_write__f32
+	movq %rax, %r12
 	movq $784, %rsi
-	movslq 48(%rbx), %rdi
+	movslq 64(%rbx), %rdi
 	movq %rsi, %r8
 	imulq %rdi, %r8
 	movq $0, %rcx
@@ -905,19 +937,7 @@ _mnist__MNIST__next_L2:
 	jmp _mnist__MNIST__next_L1
 _mnist__MNIST__next_L3:
 	movq $10, %rsi
-	movslq 48(%rbx), %rdi
-	movq %rsi, %r13
-	imulq %rdi, %r13
-	movq $4, %rdi
-	movq %r13, %rsi
-	imulq %rdi, %rsi
-	movq $8, %rdi
-	addq %rsi, %rdi
-	callq arena_malloc
-	movq %rax, %r12
-	movq %r13, 0(%r12)
-	movq $10, %rsi
-	movslq 48(%rbx), %rdi
+	movslq 64(%rbx), %rdi
 	movq %rsi, %r8
 	imulq %rdi, %r8
 	movq $0, %rcx
@@ -944,7 +964,7 @@ _mnist__MNIST__next_L5:
 	addq %rdi, %rdx
 	jmp _mnist__MNIST__next_L4
 _mnist__MNIST__next_L6:
-	movslq 48(%rbx), %r8
+	movslq 64(%rbx), %r8
 	movq $0, %rcx
 	movq $0, %rdx
 	jmp _mnist__MNIST__next_L7
@@ -980,10 +1000,10 @@ _mnist__MNIST__next_L8:
 	jmp _mnist__MNIST__next_L7
 _mnist__MNIST__next_L9:
 	movq 0(%rbx), %rsi
-	movslq 48(%rbx), %rdi
+	movslq 64(%rbx), %rdi
 	addq %rsi, %rdi
 	movq %rdi, 0(%rbx)
-	movslq 48(%rbx), %r15
+	movslq 64(%rbx), %r15
 	movq $784, %r13
 	movq $16, %rdi
 	callq arena_malloc
@@ -997,7 +1017,7 @@ _mnist__MNIST__next_L9:
 	movq -8(%rbp), %rsi
 	movq %r14, %rdx
 	callq _tensor__Tensor____init____f32
-	movslq 48(%rbx), %r15
+	movslq 64(%rbx), %r15
 	movq $10, %rbx
 	movq $16, %rdi
 	callq arena_malloc
@@ -1040,9 +1060,9 @@ _mnist__MNIST__close:
 	pushq %r15
 _mnist__MNIST__close_L0:
 	movq %rdi, %rbx
-	movq 24(%rbx), %rdi
+	movq 40(%rbx), %rdi
 	callq _file__File__close
-	movq 32(%rbx), %rdi
+	movq 48(%rbx), %rdi
 	callq _file__File__close
 	jmp _mnist__MNIST__close_epilogue
 _mnist__MNIST__close_epilogue:
@@ -1705,11 +1725,11 @@ _print__print_float:
 	pushq %r14
 	pushq %r15
 _print__print_float_L0:
-	movq %xmm0, -8(%rbp)
+	movq %xmm0, -16(%rbp)
 	movq %rsi, %r13
 	movabsq $0, %r11
 	movq %r11, %xmm1
-	movq -8(%rbp), %xmm0
+	movq -16(%rbp), %xmm0
 	ucomisd %xmm1, %xmm0
 	setb %r11b
 	movzbq %r11b, %rdi
@@ -1738,19 +1758,19 @@ _print__print_float_L1:
 	movq $1, %rsi
 	movq $1, %rdx
 	callq _str__str____write__
-	movq -8(%rbp), %xmm0
+	movq -16(%rbp), %xmm0
 	 movq %xmm0, %xmm0
 	movabsq $0x8000000000000000, %r11
 	movq %r11, %xmm15
 	 xorpd %xmm15, %xmm0
-	movq %xmm0, -16(%rbp)
+	movq %xmm0, -8(%rbp)
 	jmp _print__print_float_L3
 _print__print_float_L2:
-	movq -8(%rbp), %xmm0
-	movq %xmm0, -16(%rbp)
+	movq -16(%rbp), %xmm0
+	movq %xmm0, -8(%rbp)
 	jmp _print__print_float_L3
 _print__print_float_L3:
-	movq -16(%rbp), %xmm0
+	movq -8(%rbp), %xmm0
 	cvttsd2siq %xmm0, %r12
 	movq %r12, %rdi
 	callq _print___print_int_helper
@@ -1776,7 +1796,7 @@ _print__print_float_L3:
 	movq $1, %rdx
 	callq _str__str____write__
 	cvtsi2sdq %r12, %xmm1
-	movq -16(%rbp), %xmm0
+	movq -8(%rbp), %xmm0
 	movsd %xmm1, %xmm15
 	movsd %xmm0, %xmm1
 	subsd %xmm15, %xmm1
@@ -2117,13 +2137,14 @@ _str__str____hash__:
 	pushq %r14
 	pushq %r15
 _str__str____hash___L0:
-	movq %rdi, %rax
-	movq 0(%rax), %rdi
+	movq %rdi, %rdx
+	movq 0(%rdx), %rdi
 	movslq 0(%rdi), %rsi
 	movq $1, %rdi
 	movq %rsi, %r9
 	subq %rdi, %r9
 	movq $0, %r8
+	movq 0(%rdx), %rdx
 	movq $0, %rsi
 	movq $0, %rcx
 	jmp _str__str____hash___L1
@@ -2135,17 +2156,14 @@ _str__str____hash___L1:
 	jne _str__str____hash___L2
 	jmp _str__str____hash___L3
 _str__str____hash___L2:
-	movq %r8, %r10
-	addq %rcx, %r10
+	movq %r8, %rax
+	addq %rcx, %rax
 	movq $31, %rdi
-	movq %rsi, %rdx
-	imulq %rdi, %rdx
-	movq 0(%rax), %rsi
+	imulq %rdi, %rsi
 	movq $8, %rdi
-	addq %r10, %rdi
-	movzbq (%rdi,%rsi), %rdi
+	addq %rax, %rdi
+	movzbq (%rdi,%rdx), %rdi
 	movzbq %dil, %rdi
-	movq %rdx, %rsi
 	addq %rdi, %rsi
 	movq $2147483647, %rdi
 	pushq %rax
@@ -2691,6 +2709,56 @@ _data__TensorData____init____f32_epilogue:
 	popq %rbp
 	retq
 # origin: runtime
+_buffer__Buffer____init____f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_buffer__Buffer____init____f32_L0:
+	movq %rdi, %rdx
+	movq %rsi, %rdi
+	movq %rdi, 0(%rdx)
+	jmp _buffer__Buffer____init____f32_epilogue
+_buffer__Buffer____init____f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
+_buffer__Buffer__cpu_write__f32:
+	pushq %rbp
+	movq %rsp, %rbp
+	subq $8, %rsp
+	pushq %rbx
+	pushq %r12
+	pushq %r13
+	pushq %r14
+	pushq %r15
+_buffer__Buffer__cpu_write__f32_L0:
+	movq %rdi, %rbx
+	movq 0(%rbx), %rdi
+	callq gpu_wait
+	movq 0(%rbx), %rdi
+	movq %rdi, %rax
+	jmp _buffer__Buffer__cpu_write__f32_epilogue
+_buffer__Buffer__cpu_write__f32_epilogue:
+	popq %r15
+	popq %r14
+	popq %r13
+	popq %r12
+	popq %rbx
+	addq $8, %rsp
+	popq %rbp
+	retq
+# origin: runtime
 _list__list____init____char:
 	pushq %rbp
 	movq %rsp, %rbp
@@ -2777,10 +2845,13 @@ _uop__Uop____print____bool:
 	pushq %r14
 	pushq %r15
 _uop__Uop____print____bool_L0:
-	movq %rsi, %rbx
+	movq %rsi, %r12
 	callq _eval__evaluate__bool
-	movq %rax, %rdi
-	movq %rbx, %rsi
+	movq %rax, %rbx
+	movq 0(%rbx), %rdi
+	callq gpu_wait
+	movq %rbx, %rdi
+	movq %r12, %rsi
 	callq _data__TensorData____print____bool
 	jmp _uop__Uop____print____bool_epilogue
 _uop__Uop____print____bool_epilogue:
@@ -3113,9 +3184,9 @@ _uop__Uop____init____f32:
 	pushq %r15
 _uop__Uop____init____f32_L0:
 	movq %rdi, %rbx
-	movq %rdx, %r13
-	movq %rcx, %rdi
+	movq %rdx, %rdi
 	movq %rdi, -8(%rbp)
+	movq %rcx, %r13
 	movq %r8, %r12
 	movq %rsi, 0(%rbx)
 	movq $8, %rdi
@@ -3130,9 +3201,9 @@ _uop__Uop____init____f32_L0:
 	movq %r14, %rsi
 	callq _list__list____init____class_3_f32
 	movq %r15, 8(%rbx)
-	movq %r13, 16(%rbx)
 	movq -8(%rbp), %rdi
-	movq %rdi, 24(%rbx)
+	movq %rdi, 16(%rbx)
+	movq %r13, 24(%rbx)
 	movl %r12d, 32(%rbx)
 	movq $8, %rdi
 	callq arena_malloc
@@ -4641,7 +4712,7 @@ _data__TensorData__sub_mul__bool_L0:
 	movq $4, %rsi
 	movq -16(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -32(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__sub_mul__bool_epilogue
@@ -4925,7 +4996,7 @@ _data__TensorData__where_gt__bool_f32_L0:
 	movq $5, %rsi
 	movq -32(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -48(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__where_gt__bool_f32_epilogue
@@ -5128,7 +5199,7 @@ _data__TensorData__add_matmul__bool_L0:
 	movq $4, %rsi
 	movq -24(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -40(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__add_matmul__bool_epilogue
@@ -5342,7 +5413,7 @@ _data__TensorData__add_tile_matmul__bool_L0:
 	movq $4, %rsi
 	movq -32(%rbp), %rdx
 	movq -24(%rbp), %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -40(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__add_tile_matmul__bool_epilogue
@@ -5523,7 +5594,7 @@ _data__TensorData__tile_matmul__bool_L0:
 	movq $3, %rsi
 	movq -24(%rbp), %rdx
 	movq -16(%rbp), %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -32(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__tile_matmul__bool_epilogue
@@ -7427,7 +7498,7 @@ _data__TensorData__sum__bool_L1:
 	movq $2, %rsi
 	movq -16(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -32(%rbp), %rdi
 	jmp _data__TensorData__sum__bool_L3
 _data__TensorData__sum__bool_L2:
@@ -8287,7 +8358,7 @@ _data__TensorData__sub_mul__f32:
 _data__TensorData__sub_mul__f32_L0:
 	movq %rdi, -8(%rbp)
 	movq %rsi, %rdi
-	movq %rdi, -24(%rbp)
+	movq %rdi, -32(%rbp)
 	movq %rdx, %rdi
 	movq %rdi, -40(%rbp)
 	movq -8(%rbp), %rdi
@@ -8303,7 +8374,7 @@ _data__TensorData__sub_mul__f32_L0:
 	movd %r11d, %xmm1
 	callq _data__TensorData__empty__f32
 	movq %rax, %rdi
-	movq %rdi, -32(%rbp)
+	movq %rdi, -24(%rbp)
 	movq -8(%rbp), %rdi
 	movslq 12(%rdi), %r13
 	movq -8(%rbp), %rdi
@@ -8382,7 +8453,7 @@ _data__TensorData__sub_mul__f32_L0:
 	movq $96, %rdi
 	callq arena_malloc
 	movq %rax, %rbx
-	movq -32(%rbp), %rdi
+	movq -24(%rbp), %rdi
 	movq %rdi, 0(%rbx)
 	movq $24, %rdi
 	movq %rdi, 8(%rbx)
@@ -8392,7 +8463,7 @@ _data__TensorData__sub_mul__f32_L0:
 	movq $24, %rdi
 	movq %rdi, 32(%rbx)
 	movq %r14, 40(%rbx)
-	movq -24(%rbp), %rdi
+	movq -32(%rbp), %rdi
 	movq %rdi, 48(%rbx)
 	movq $24, %rdi
 	movq %rdi, 56(%rbx)
@@ -8455,8 +8526,8 @@ _data__TensorData__sub_mul__f32_L0:
 	movq $4, %rsi
 	movq -16(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
-	movq -32(%rbp), %rdi
+	callq gpu_enqueue
+	movq -24(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__sub_mul__f32_epilogue
 _data__TensorData__sub_mul__f32_epilogue:
@@ -8688,7 +8759,7 @@ _data__TensorData__where_gt__f32_f32_L0:
 	movq $5, %rsi
 	movq -32(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -48(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__where_gt__f32_f32_epilogue
@@ -8890,7 +8961,7 @@ _data__TensorData__add_matmul__f32_L0:
 	movq $4, %rsi
 	movq -24(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -40(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__add_matmul__f32_epilogue
@@ -9105,7 +9176,7 @@ _data__TensorData__add_tile_matmul__f32_L0:
 	movq $4, %rsi
 	movq -32(%rbp), %rdx
 	movq -24(%rbp), %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -40(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__add_tile_matmul__f32_epilogue
@@ -9287,7 +9358,7 @@ _data__TensorData__tile_matmul__f32_L0:
 	movq $3, %rsi
 	movq -24(%rbp), %rdx
 	movq -16(%rbp), %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -32(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData__tile_matmul__f32_epilogue
@@ -10429,8 +10500,8 @@ _data__TensorData__sum__f32_L1:
 	movq %xmm0, %xmm1
 	callq _data__TensorData__fill__f32
 	movq %rax, %rdi
-	movq %rdi, -24(%rbp)
-	movq -24(%rbp), %rdi
+	movq %rdi, -32(%rbp)
+	movq -32(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 12(%rbx), %r15
 	movq $1, %r14
@@ -10438,12 +10509,12 @@ _data__TensorData__sum__f32_L1:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -16(%rbp)
-	movq -16(%rbp), %rdi
+	movq %rdi, -8(%rbp)
+	movq -8(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -10530,10 +10601,10 @@ _data__TensorData__sum__f32_L1:
 	movb %dil, 184(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -16(%rbp), %rdx
+	movq -8(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
-	movq -24(%rbp), %rdi
+	callq gpu_enqueue
+	movq -32(%rbp), %rdi
 	jmp _data__TensorData__sum__f32_L3
 _data__TensorData__sum__f32_L2:
 	movslq 8(%rbx), %r13
@@ -10547,8 +10618,8 @@ _data__TensorData__sum__f32_L2:
 	movq %xmm0, %xmm1
 	callq _data__TensorData__fill__f32
 	movq %rax, %rdi
-	movq %rdi, -32(%rbp)
-	movq -32(%rbp), %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 8(%rbx), %r15
 	movq $1, %r14
@@ -10556,12 +10627,12 @@ _data__TensorData__sum__f32_L2:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -8(%rbp)
-	movq -8(%rbp), %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -10648,10 +10719,10 @@ _data__TensorData__sum__f32_L2:
 	movb %dil, 184(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -8(%rbp), %rdx
+	movq -16(%rbp), %rdx
 	movq $0, %r8
 	callq gpu_launch
-	movq -32(%rbp), %rdi
+	movq -24(%rbp), %rdi
 	jmp _data__TensorData__sum__f32_L3
 _data__TensorData__sum__f32_L3:
 	movq %rdi, %rax
@@ -10701,8 +10772,8 @@ _data__TensorData__max__f32_L1:
 	movq %xmm0, %xmm1
 	callq _data__TensorData__fill__f32
 	movq %rax, %rdi
-	movq %rdi, -32(%rbp)
-	movq -32(%rbp), %rdi
+	movq %rdi, -24(%rbp)
+	movq -24(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 12(%rbx), %r15
 	movq $1, %r14
@@ -10805,7 +10876,7 @@ _data__TensorData__max__f32_L1:
 	movq -8(%rbp), %rdx
 	movq $0, %r8
 	callq gpu_launch
-	movq -32(%rbp), %rdi
+	movq -24(%rbp), %rdi
 	jmp _data__TensorData__max__f32_L3
 _data__TensorData__max__f32_L2:
 	movslq 8(%rbx), %r13
@@ -10819,8 +10890,8 @@ _data__TensorData__max__f32_L2:
 	movq %xmm0, %xmm1
 	callq _data__TensorData__fill__f32
 	movq %rax, %rdi
-	movq %rdi, -24(%rbp)
-	movq -24(%rbp), %rdi
+	movq %rdi, -32(%rbp)
+	movq -32(%rbp), %rdi
 	movq 0(%rdi), %r13
 	movslq 8(%rbx), %r15
 	movq $1, %r14
@@ -10923,7 +10994,7 @@ _data__TensorData__max__f32_L2:
 	movq -16(%rbp), %rdx
 	movq $0, %r8
 	callq gpu_launch
-	movq -24(%rbp), %rdi
+	movq -32(%rbp), %rdi
 	jmp _data__TensorData__max__f32_L3
 _data__TensorData__max__f32_L3:
 	movq %rdi, %rax
@@ -10979,12 +11050,12 @@ _data__TensorData__argmax__f32_L1:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -16(%rbp)
-	movq -16(%rbp), %rdi
+	movq %rdi, -8(%rbp)
+	movq -8(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -16(%rbp), %rdi
+	movq -8(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -11077,7 +11148,7 @@ _data__TensorData__argmax__f32_L1:
 	movb %dil, 208(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -16(%rbp), %rdx
+	movq -8(%rbp), %rdx
 	movq $0, %r8
 	callq gpu_launch
 	movq -24(%rbp), %rdi
@@ -11102,12 +11173,12 @@ _data__TensorData__argmax__f32_L2:
 	movq $24, %rdi
 	callq arena_malloc
 	movq %rax, %rdi
-	movq %rdi, -8(%rbp)
-	movq -8(%rbp), %rdi
+	movq %rdi, -16(%rbp)
+	movq -16(%rbp), %rdi
 	movl %r15d, 0(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r14, 8(%rdi)
-	movq -8(%rbp), %rdi
+	movq -16(%rbp), %rdi
 	movq %r12, 16(%rdi)
 	movq $4, %rsi
 	movq 0(%r13), %rdi
@@ -11200,7 +11271,7 @@ _data__TensorData__argmax__f32_L2:
 	movb %dil, 208(%rcx)
 	movq %r12, %rdi
 	movq $2, %rsi
-	movq -8(%rbp), %rdx
+	movq -16(%rbp), %rdx
 	movq $0, %r8
 	callq gpu_launch
 	movq -32(%rbp), %rdi
@@ -11434,26 +11505,28 @@ _data__TensorData___view__f32:
 	pushq %r14
 	pushq %r15
 _data__TensorData___view__f32_L0:
+	movq %rdi, %r14
+	movq %rsi, %r13
+	movq %rdx, %r12
+	movq %rcx, %rdi
 	movq %rdi, -8(%rbp)
-	movq %rsi, %r15
-	movq %rdx, %rbx
-	movq %rcx, %r14
-	movq %r8, %r13
+	movq %r8, %rbx
 	movq $16, %rdi
 	callq arena_malloc
-	movq %rax, %r12
-	movl %r15d, 0(%r12)
-	movl %ebx, 8(%r12)
+	movq %rax, %r15
+	movl %r13d, 0(%r15)
+	movl %r12d, 8(%r15)
 	movq $24, %rdi
 	callq arena_malloc
-	movq %rax, %rbx
-	movq %rbx, %rdi
-	movq -8(%rbp), %rsi
-	movq %r12, %rdx
+	movq %rax, %r12
+	movq %r12, %rdi
+	movq %r14, %rsi
+	movq %r15, %rdx
 	callq _data__TensorData____init____f32
-	movl %r14d, 16(%rbx)
-	movl %r13d, 20(%rbx)
-	movq %rbx, %rax
+	movq -8(%rbp), %rdi
+	movl %edi, 16(%r12)
+	movl %ebx, 20(%r12)
+	movq %r12, %rax
 	jmp _data__TensorData___view__f32_epilogue
 _data__TensorData___view__f32_epilogue:
 	popq %r15
@@ -12543,7 +12616,7 @@ _data__TensorData____matmul____bool_L0:
 	movq $3, %rsi
 	movq -16(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData____matmul____bool_epilogue
@@ -14304,7 +14377,7 @@ _data__TensorData____matmul____f32_L0:
 	movq $3, %rsi
 	movq -16(%rbp), %rdx
 	movq $0, %r8
-	callq gpu_launch
+	callq gpu_enqueue
 	movq -24(%rbp), %rdi
 	movq %rdi, %rax
 	jmp _data__TensorData____matmul____f32_epilogue
@@ -14657,10 +14730,10 @@ _uop__Uop____init____bool:
 	pushq %r15
 _uop__Uop____init____bool_L0:
 	movq %rdi, %rbx
-	movq %rdx, %r13
-	movq %rcx, %r12
-	movq %r8, %rdi
+	movq %rdx, %rdi
 	movq %rdi, -8(%rbp)
+	movq %rcx, %r13
+	movq %r8, %r12
 	movq %rsi, 0(%rbx)
 	movq $8, %rdi
 	callq arena_malloc
@@ -14674,10 +14747,10 @@ _uop__Uop____init____bool_L0:
 	movq %r14, %rsi
 	callq _list__list____init____class_3_bool
 	movq %r15, 8(%rbx)
-	movq %r13, 16(%rbx)
-	movq %r12, 24(%rbx)
 	movq -8(%rbp), %rdi
-	movl %edi, 32(%rbx)
+	movq %rdi, 16(%rbx)
+	movq %r13, 24(%rbx)
+	movl %r12d, 32(%rbx)
 	movq $8, %rdi
 	callq arena_malloc
 	movq %rax, %r13

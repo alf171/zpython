@@ -11,7 +11,7 @@ swallowing exception from exp(bool, i32)
 swallowing exception from exp(bool, i32)
 
 performance report: (ORIGIN=user)
-number of asm lines: 121
+number of asm lines: 122
 mov count: 82
 memory load count: 8
 memory store count: 21
@@ -19,7 +19,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 17
+call count: 18
 spill rounds: 2
 
 actual output:

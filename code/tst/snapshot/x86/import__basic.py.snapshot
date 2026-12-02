@@ -14,7 +14,7 @@ print(helper.two())
 print(two(1, 2.0))
 
 performance report: (ORIGIN=user)
-number of asm lines: 322
+number of asm lines: 323
 mov count: 237
 memory load count: 18
 memory store count: 74
@@ -22,7 +22,7 @@ conditional jumps: 0
 unconditional jumps: 3
 comparisons: 0
 returns: 3
-call count: 37
+call count: 38
 spill rounds: 0
 
 actual output:

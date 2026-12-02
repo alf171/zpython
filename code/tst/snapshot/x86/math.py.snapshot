@@ -40,7 +40,7 @@ print(rand())
 print(randn())
 
 performance report: (ORIGIN=user)
-number of asm lines: 413
+number of asm lines: 414
 mov count: 286
 memory load count: 19
 memory store count: 68
@@ -48,7 +48,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 73
+call count: 74
 spill rounds: 8
 
 actual output:

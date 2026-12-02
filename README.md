@@ -69,17 +69,18 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
 - WIP (in no order):
   - [x] lds storage + tiling
   - [x] for loop hoisting
-  - [x] fewer barriers (**not** load A, wait, load B wait)
+  - [x] fewer barriers (load a, load b, barrier, store a, store b)
   - [x] re-benchmark
   - [x] persistent buffer pinning (`hsa_amd_memory_lock`: 0.88 s across 127,515 calls)
   - [x] queueing launches async (1.10 s across 130,788 profiled signal waits)
   - [x] in-place SGD (30,000 fewer memory locks than run `firecracker/289162`)
   - [x] more fusing (matmul/add)
+  - [x] waits yield until we reach tensor we are waiting for
   - [ ] WMMA
   - [ ] lower precision (fp16, bf16)
   - [ ] less mnist hacks
-  - [ ] we sometimes clear an entire queue when we require a single tensor. that's sometimes naive i think
-  - [ ] still more hoists + waits which can be improved (p2)
+  - [ ] rdna3 wait(#) instead of 0
+  - [ ] hide strides in contiguous tensors
 
 Future;
 

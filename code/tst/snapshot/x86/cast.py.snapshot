@@ -8,7 +8,7 @@ print(int(-5.9))
 
 
 performance report: (ORIGIN=user)
-number of asm lines: 119
+number of asm lines: 120
 mov count: 76
 memory load count: 8
 memory store count: 20
@@ -16,7 +16,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 17
+call count: 18
 spill rounds: 2
 
 actual output:

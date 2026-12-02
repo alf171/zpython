@@ -8,7 +8,7 @@ x = f(5)
 print(x)
 
 performance report: (ORIGIN=user)
-number of asm lines: 39
+number of asm lines: 40
 mov count: 18
 memory load count: 6
 memory store count: 9
@@ -16,7 +16,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 5
+call count: 6
 spill rounds: 0
 
 actual output:

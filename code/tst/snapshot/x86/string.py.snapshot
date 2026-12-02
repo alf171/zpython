@@ -6,7 +6,7 @@ print(z)
 print(f"fstring print: {x} {y}")
 
 performance report: (ORIGIN=user)
-number of asm lines: 196
+number of asm lines: 197
 mov count: 155
 memory load count: 6
 memory store count: 42
@@ -14,7 +14,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 25
+call count: 26
 spill rounds: 0
 
 actual output:

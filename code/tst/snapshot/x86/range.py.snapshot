@@ -6,7 +6,7 @@ y = (1, 2, 3, 4)
 print(len(y))
 
 performance report: (ORIGIN=user)
-number of asm lines: 72
+number of asm lines: 73
 mov count: 46
 memory load count: 6
 memory store count: 16
@@ -14,7 +14,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 10
+call count: 11
 spill rounds: 0
 
 actual output:

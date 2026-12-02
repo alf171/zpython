@@ -8,7 +8,7 @@ print("\n", end="")
 file.close()
 
 performance report: (ORIGIN=user)
-number of asm lines: 137
+number of asm lines: 138
 mov count: 103
 memory load count: 6
 memory store count: 30
@@ -16,7 +16,7 @@ conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 17
+call count: 18
 spill rounds: 0
 
 actual output:

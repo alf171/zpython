@@ -21,7 +21,7 @@ print(a == b)
 print(a == c)
 
 performance report: (ORIGIN=user)
-number of asm lines: 233
+number of asm lines: 234
 mov count: 127
 memory load count: 30
 memory store count: 41
@@ -29,7 +29,7 @@ conditional jumps: 0
 unconditional jumps: 4
 comparisons: 3
 returns: 4
-call count: 34
+call count: 35
 spill rounds: 1
 
 actual output:

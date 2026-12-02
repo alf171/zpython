@@ -68,7 +68,7 @@ swallowing exception from exp(bool, i32)
 swallowing exception from exp(bool, i32)
 
 performance report: (ORIGIN=user)
-number of asm lines: 829
+number of asm lines: 830
 mov count: 623
 memory load count: 60
 memory store count: 174
@@ -76,7 +76,7 @@ conditional jumps: 4
 unconditional jumps: 15
 comparisons: 8
 returns: 3
-call count: 81
+call count: 82
 spill rounds: 20
 
 actual output:
@@ -89,4 +89,4 @@ actual output:
 [step: 5600] accuracy of 91.87500%
 [step: 6400] accuracy of 91.65625%
 [step: 7200] accuracy of 93.14062%
-[!!memory report!!]: allocs=7522979 frees=7522979 allocated_bytes=5095221582 freed_bytes=5095221582
+[!!memory report!!]: allocs=6495488 frees=6495488 allocated_bytes=1837336749 freed_bytes=1837336749

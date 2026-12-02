@@ -21,7 +21,7 @@ dog = Dog("remy")
 dog.speak()
 
 performance report: (ORIGIN=user)
-number of asm lines: 267
+number of asm lines: 268
 mov count: 159
 memory load count: 32
 memory store count: 64
@@ -29,7 +29,7 @@ conditional jumps: 0
 unconditional jumps: 5
 comparisons: 0
 returns: 5
-call count: 28
+call count: 29
 spill rounds: 0
 
 actual output:
