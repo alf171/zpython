@@ -38,12 +38,15 @@ pub fn run(
     var spill_rounds: std.EnumArray(FunctionType, usize) = .initFill(0);
     var spill_before_color: usize = 0;
     var spill_after_color: usize = 0;
+    var scratch = std.heap.ArenaAllocator.init(alloc);
+    defer scratch.deinit();
     while (true) {
         timer.begin(.middle_igraph, io);
+        defer _ = scratch.reset(.retain_capacity);
         var graph = try igraph.createIgraph(
             alloc_program.lines,
             register_file,
-            alloc,
+            scratch.allocator(),
         );
         defer graph.deinit();
         timer.finish(.middle_igraph, io);
@@ -54,7 +57,7 @@ pub fn run(
             timer.finish(.middle_coalesce, io);
         }
         timer.begin(.middle_color, io);
-        const attempt = try color.colorGraph(&graph, register_file, alloc);
+        const attempt = try color.colorGraph(&graph, register_file, scratch.allocator(), alloc);
         timer.finish(.middle_color, io);
         switch (attempt) {
             .graph => |colored| {

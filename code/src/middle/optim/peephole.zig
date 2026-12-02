@@ -25,23 +25,24 @@ pub fn run(program: *Program, alloc: std.mem.Allocator) !void {
 pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         var new_instructions: ArrayList(Instruction) = .empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         errdefer new_instructions.deinit(alloc);
 
-        var copyMap: HashMap(Operand, ConstValue) = .init(alloc);
-        defer copyMap.deinit();
+        var copy_map: HashMap(Operand, ConstValue) = .init(alloc);
+        defer copy_map.deinit();
 
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {
                 .lir => |lir| switch (lir) {
                     .move => |mov| {
                         switch (mov.src) {
-                            .constant => |c| try copyMap.put(mov.dst.operand, c),
+                            .constant => |c| try copy_map.put(mov.dst.operand, c),
                             .top => {},
                         }
                         try new_instructions.append(alloc, instruction.*);
                     },
                     .binop => |bop| {
-                        if (rewriteIntoMove(bop, &copyMap)) |simplification| {
+                        if (rewriteIntoMove(bop, &copy_map)) |simplification| {
                             switch (simplification) {
                                 .lhs => {
                                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
@@ -60,7 +61,7 @@ pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
                                         .dst = bop.dst,
                                         .src = .{ .constant = value },
                                     } } });
-                                    try copyMap.put(bop.dst.operand, value);
+                                    try copy_map.put(bop.dst.operand, value);
                                 },
                             }
                         } else {
@@ -84,9 +85,9 @@ const SimplificationValue = union(enum) {
 };
 
 /// return an Operand iff there is a valid rewrite
-fn rewriteIntoMove(binop: BinOpInstruction, copyMap: *const HashMap(Operand, ConstValue)) ?SimplificationValue {
-    const lhs = copyMap.get(binop.lhs.operand);
-    const rhs = copyMap.get(binop.rhs.operand);
+fn rewriteIntoMove(binop: BinOpInstruction, copy_map: *const HashMap(Operand, ConstValue)) ?SimplificationValue {
+    const lhs = copy_map.get(binop.lhs.operand);
+    const rhs = copy_map.get(binop.rhs.operand);
     if (lhs) |lhs_value| {
         if (rhs) |rhs_value| {
             if (foldConstants(binop.op, lhs_value, rhs_value)) |constant| {

@@ -53,25 +53,24 @@ fn runFunction(function: *Function, alloc_program: *const AllocProgram, alloc: s
         var i: usize = block.instructions.items.len;
         while (i > 0) {
             i -= 1;
-            const instruction = instructions[i];
+            const instruction = &instructions[i];
 
             const defines = instruction.getDefines();
-            var uses = try instruction.getUses(alloc);
 
             // if operand hasn't been used yet, instruction can be removed
-            if (!hasSideEffects(instruction) and defines != null and !seen.contains(seenIdentity(defines.?))) {
+            if (!hasSideEffects(instruction.*) and defines != null and !seen.contains(seenIdentity(defines.?))) {
                 var removed = block.instructions.orderedRemove(i);
                 removed.deinit(alloc);
-                uses.deinit(alloc);
                 continue;
             }
+            var uses = try instruction.getUsePtrs(alloc);
+            defer uses.deinit(alloc);
 
             // once we define a value, it is longer seen so not a can be optimistically deregistered
             if (defines) |d| _ = seen.remove(seenIdentity(d));
 
             // we've already seen this operand being used
-            for (uses.items) |use| try seen.put(seenIdentity(use), {});
-            uses.deinit(alloc);
+            for (uses.items) |use| try seen.put(seenIdentity(use.value()), {});
         }
         seen.clearRetainingCapacity();
     }

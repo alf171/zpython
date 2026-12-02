@@ -85,11 +85,11 @@ const ColorGraphAttempt = union(enum) {
 
 /// color a graph and generate a new graph via spilling if needed
 /// at what layer of abstraction should we do all of this is still being decided
-pub fn colorGraph(input: *graph.IGraph, register_file: RegisterFile, allocator: Allocator) !ColorGraphAttempt {
+pub fn colorGraph(input: *graph.IGraph, register_file: RegisterFile, scratch_alloc: Allocator, alloc: Allocator) !ColorGraphAttempt {
     // things to keep track of
-    var simplify: Set(Operand) = .init(allocator);
+    var simplify: Set(Operand) = .init(scratch_alloc);
     defer simplify.deinit();
-    var spill: Set(Operand) = .init(allocator);
+    var spill: Set(Operand) = .init(scratch_alloc);
     defer spill.deinit();
 
     // phase 1, build simplify and spill
@@ -111,10 +111,10 @@ pub fn colorGraph(input: *graph.IGraph, register_file: RegisterFile, allocator: 
         }
     }
 
-    var new_graph: ColoredGraph = .init(allocator);
+    var new_graph: ColoredGraph = .init(alloc);
 
     var select: ArrayList(Operand) = .empty;
-    defer select.deinit(allocator);
+    defer select.deinit(scratch_alloc);
 
     // phase 2: build select
     while (simplify.count() > 0 or spill.count() > 0) {
@@ -124,13 +124,13 @@ pub fn colorGraph(input: *graph.IGraph, register_file: RegisterFile, allocator: 
                 return error.CantFindNode;
             };
             if (!node.selected) {
-                try removeNode(input, node.*, &select, &simplify, &spill, register_file, allocator);
+                try removeNode(input, node.*, &select, &simplify, &spill, register_file, scratch_alloc);
             }
         } else {
             // TODO: write test case for not throwing spilling in here
             const id = try takeNodeWithCheapestSpill(input.nodes, &spill);
             const node = input.nodes.getPtr(id) orelse return error.CantFindNode;
-            try removeNode(input, node.*, &select, &simplify, &spill, register_file, allocator);
+            try removeNode(input, node.*, &select, &simplify, &spill, register_file, scratch_alloc);
         }
     }
 
@@ -140,8 +140,7 @@ pub fn colorGraph(input: *graph.IGraph, register_file: RegisterFile, allocator: 
         const node = input.nodes.getPtr(id) orelse return error.CantFindNode;
 
         const reg = try scanForRegister(node, &new_graph, register_file.count) orelse {
-            const str = try id.toString(allocator);
-            defer allocator.free(str);
+            // const str = try id.toString(scratch_alloc);
             // std.debug.print("couldn't find register for {s}\n", .{str});
             new_graph.deinit();
             return .{ .spill_after_color = id };

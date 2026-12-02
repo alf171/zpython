@@ -353,10 +353,11 @@ pub const WorkList = struct {
 
     pub fn init(block_count: usize, alloc: std.mem.Allocator) !@This() {
         const in_work_list = try alloc.alloc(bool, block_count);
+        errdefer alloc.free(in_work_list);
         @memset(in_work_list, false);
 
         return .{
-            .work_list = .empty,
+            .work_list = try .initCapacity(alloc, block_count),
             .in_worklist = in_work_list,
         };
     }

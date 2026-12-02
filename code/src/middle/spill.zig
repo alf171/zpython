@@ -43,10 +43,11 @@ pub fn spillRegInFunction(
     var spill_slot: ?Operand = null;
     for (function.blocks.items) |*block| {
         var new_instructions: ArrayList(Instruction) = .empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         for (block.instructions.items) |old_instruction| {
             var instruction = old_instruction;
             const maybe_defines = old_instruction.getDefines();
-            var uses = try old_instruction.getUses(alloc);
+            var uses = try instruction.getUsePtrs(alloc);
             defer uses.deinit(alloc);
             for (uses.items) |use_item| {
                 // :spill A:
@@ -55,7 +56,7 @@ pub fn spillRegInFunction(
                 // t1 <- mem_slot
                 // t2 <- op t1, B
                 // mem_slot <- t2
-                switch (use_item) {
+                switch (use_item.value()) {
                     .top => |use_top| {
                         if (use_top.operand.equal(spilled)) {
                             const t1 = function.nextTemp();
@@ -67,7 +68,7 @@ pub fn spillRegInFunction(
                                 .src = .{ .top = .{ .operand = spill_slot.?, .type = try use_top.type.clone(alloc) } },
                             } } });
                             instruction.replaceUses(spilled, t1);
-                            continue;
+                            break;
                         }
                     },
                     .local => {},
@@ -112,6 +113,7 @@ test "spill reg function" {
         .user,
         .host,
         false,
+        true,
         alloc,
     );
     defer function.deinit(alloc);

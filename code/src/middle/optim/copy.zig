@@ -21,18 +21,20 @@ pub fn run(program: *Program, alloc: std.mem.Allocator) !void {
 }
 
 pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
+    var removals: ArrayList(Operand) = .init(alloc);
+    defer removals.deinit();
     for (function.blocks.items) |block| {
         // copy prop will only work within a basic block
-        var copyMap: HashMap(Operand, ValueRef) = .init(alloc);
-        defer copyMap.deinit();
+        var copy_map: HashMap(Operand, ValueRef) = .init(alloc);
+        defer copy_map.deinit();
 
         for (block.instructions.items) |*instruction| {
-            try rewriteUses(instruction, &copyMap);
+            try rewriteUses(instruction, &copy_map);
 
             if (instruction.getDefines()) |define| {
                 switch (define) {
                     .top => |top| {
-                        try invalidateCopiesDependingOn(top.operand, &copyMap, alloc);
+                        try invalidateCopiesDependingOn(top.operand, &copy_map, &removals);
                     },
                     .local => {},
                 }
@@ -40,36 +42,22 @@ pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
 
             switch (instruction.*) {
                 .lir => |lir| switch (lir) {
-                    // function param regs could be dirty
-                    .function_call => {
-                        var removals: ArrayList(Operand) = .init(alloc);
-
-                        var it = copyMap.iterator();
-                        while (it.next()) |entry| {
-                            if (try dependsOnBuiltinReg(entry.value_ptr.*, &copyMap, alloc)) {
-                                try removals.append(entry.key_ptr.*);
-                            }
-                        }
-                        for (removals.items) |removal| {
-                            _ = copyMap.remove(removal);
-                        }
-                    },
                     .move => |mov| {
                         if (mov.dst.operand == .temp) {
                             switch (mov.src) {
                                 .constant => |c| {
-                                    try copyMap.put(mov.dst.operand, .{ .constant = c });
+                                    try copy_map.put(mov.dst.operand, .{ .constant = c });
                                 },
                                 .top => |mov_src| {
-                                    const src = try resolve(.{ .top = mov_src }, &copyMap);
+                                    const src = try resolve(.{ .top = mov_src }, &copy_map);
                                     switch (src) {
-                                        .constant => try copyMap.put(mov.dst.operand, src),
+                                        .constant => try copy_map.put(mov.dst.operand, src),
                                         .top => |top| {
                                             switch (top.operand) {
                                                 .reg => {},
                                                 else => {
                                                     if (!mov.dst.operand.equal(top.operand)) {
-                                                        try copyMap.put(mov.dst.operand, src);
+                                                        try copy_map.put(mov.dst.operand, src);
                                                     }
                                                 },
                                             }
@@ -182,14 +170,12 @@ fn resolve(init: ValueRef, copyMap: *HashMap(Operand, ValueRef)) !ValueRef {
     return cur;
 }
 
-fn invalidateCopiesDependingOn(operand: Operand, copyMap: *HashMap(Operand, ValueRef), alloc: std.mem.Allocator) !void {
-    var removals = ArrayList(Operand).init(alloc);
-    defer removals.deinit();
-
+fn invalidateCopiesDependingOn(operand: Operand, copyMap: *HashMap(Operand, ValueRef), removals: *ArrayList(Operand)) !void {
+    removals.clearRetainingCapacity();
     var it = copyMap.iterator();
     while (it.next()) |entry| {
         const cur_op = entry.key_ptr.*;
-        if (cur_op.equal(operand) or try dependsOn(entry.value_ptr.*, operand, copyMap, alloc)) {
+        if (cur_op.equal(operand) or try dependsOn(entry.value_ptr.*, operand, copyMap)) {
             try removals.append(cur_op);
         }
     }
@@ -198,36 +184,22 @@ fn invalidateCopiesDependingOn(operand: Operand, copyMap: *HashMap(Operand, Valu
         _ = copyMap.remove(remove);
     }
 }
-fn dependsOn(value: ValueRef, operand: Operand, copyMap: *HashMap(Operand, ValueRef), alloc: std.mem.Allocator) !bool {
-    var visited = HashMap(Operand, void).init(alloc);
-    defer visited.deinit();
+fn dependsOn(value: ValueRef, operand: Operand, copyMap: *HashMap(Operand, ValueRef)) !bool {
+    // var visited = HashMap(Operand, void).init(alloc);
+    // defer visited.deinit();
     var current = value;
 
-    while (current == .top) {
+    for (0..copyMap.count() + 1) |_| {
+        if (current != .top) return false;
         const current_op = current.top.operand;
 
         if (current_op.equal(operand)) {
             return true;
         }
-        if (visited.contains(current_op)) return false;
-        try visited.put(current_op, {});
+        // if (visited.contains(current_op)) return false;
+        // try visited.put(current_op, {});
 
         current = copyMap.get(current_op) orelse return false;
-    }
-    return false;
-}
-
-fn dependsOnBuiltinReg(value: ValueRef, copyMap: *HashMap(Operand, ValueRef), alloc: std.mem.Allocator) !bool {
-    var seen: HashMap(Operand, void) = .init(alloc);
-    defer seen.deinit();
-
-    var current = value;
-    while (current == .top) {
-        const operand = current.top.operand;
-        if (operand == .reg) return true;
-        if (seen.contains(operand)) return false;
-        try seen.put(operand, {});
-        current = copyMap.get(operand) orelse return false;
     }
     return false;
 }
@@ -393,6 +365,6 @@ test "dependOn handles cycles" {
     try copyMap.put(x.operand, .{ .top = y });
     try copyMap.put(y.operand, .{ .top = x });
 
-    const depends = try dependsOn(.{ .top = x }, z.operand, &copyMap, alloc);
+    const depends = try dependsOn(.{ .top = x }, z.operand, &copyMap);
     try std.testing.expect(!depends);
 }

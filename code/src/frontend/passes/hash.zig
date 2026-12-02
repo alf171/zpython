@@ -24,6 +24,7 @@ fn rewriteFunction(
 ) !void {
     for (function.blocks.items) |*block| {
         var new_instructions = std.ArrayList(Instruction).empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         errdefer new_instructions.deinit(alloc);
 
         for (block.instructions.items) |*instruction| {

@@ -182,12 +182,13 @@ pub fn main(init: std.process.Init) !void {
     // run optimzation passes
     if (should_optim) {
         timer.begin(.middle_reg_alloc_build, io);
-        var dca_program = try reg_alloc.build(ir_program, &reg_classes, alloc);
-        defer dca_program.deinit(alloc);
+        var scratch_arena: std.heap.ArenaAllocator = .init(alloc);
+        defer scratch_arena.deinit();
+        const dca_program = try reg_alloc.build(ir_program, &reg_classes, scratch_arena.allocator());
         timer.finish(.middle_reg_alloc_build, io);
 
         timer.begin(.middle_liveness, io);
-        try live.calculateLiveOut(&dca_program, alloc);
+        try live.calculateLiveOut(&dca_program, scratch_arena.allocator());
         timer.finish(.middle_liveness, io);
 
         timer.begin(.middle_dead, io);

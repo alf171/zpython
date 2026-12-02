@@ -28,6 +28,7 @@ pub fn lowerOperators(program: *Program, alloc: std.mem.Allocator) !void {
 fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         var new_instructions: ArrayList(Instruction) = .empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         errdefer new_instructions.deinit(alloc);
         for (block.instructions.items) |*instruction| {
             const is_operator = (instruction.* == .lir and instruction.*.lir == .binop);
@@ -304,6 +305,7 @@ pub fn lowerStorage(program: *Program, alloc: std.mem.Allocator) !void {
 fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         var new_instructions: ArrayList(Instruction) = .empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         errdefer new_instructions.deinit(alloc);
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {

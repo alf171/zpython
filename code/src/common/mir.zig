@@ -734,13 +734,7 @@ pub const Instruction = union(enum) {
                     try res.append(alloc, .{ .top = capture });
                 }
             },
-            .lir => |*l| {
-                var seen = try l.getUsePtrs(alloc);
-                defer seen.deinit(alloc);
-                for (seen.items) |s| {
-                    try res.append(alloc, s);
-                }
-            },
+            .lir => |*l| return l.getUsePtrs(alloc),
             else => |e| {
                 debugPrint("getUses cant handle {s}\n", .{@tagName(e)});
                 unreachable;

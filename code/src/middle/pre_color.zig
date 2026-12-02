@@ -21,7 +21,8 @@ pub fn apply(ir_program: *IrProgram, abi: CpuAbi, alloc: std.mem.Allocator) !voi
 
 pub fn applyFunction(function: *Function, abi: CpuAbi, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
-        var new_instructions = std.ArrayList(Instruction).empty;
+        var new_instructions: std.ArrayList(Instruction) = .empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         errdefer new_instructions.deinit(alloc);
 
         for (block.instructions.items) |*instruction| {

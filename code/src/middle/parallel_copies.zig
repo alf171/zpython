@@ -36,7 +36,9 @@ fn lowerFunction(function: *Function, alloc: std.mem.Allocator) !void {
             }
         }
         // perform swaps
-        var new_instructions = ArrayList(Instruction).empty;
+        var new_instructions: ArrayList(Instruction) = .empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
+        errdefer new_instructions.deinit(alloc);
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {
                 .parallel_copy => |pc| {
@@ -105,6 +107,7 @@ test "cycle" {
         .user,
         .host,
         false,
+        true,
         alloc,
     );
 

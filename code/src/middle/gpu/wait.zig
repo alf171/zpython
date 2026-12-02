@@ -24,6 +24,7 @@ fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
     // defer pending.deinit();
     for (function.blocks.items) |*block| {
         var new_instructions: ArrayList(Instruction) = .empty;
+        try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         errdefer new_instructions.deinit(alloc);
         for (block.instructions.items) |*instruction| {
             // emit vmcnt(0) if needed

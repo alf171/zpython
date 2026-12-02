@@ -138,6 +138,7 @@ fn insertParallelCopyBeforeTerminator(function: *Function, pred: BlockId, instru
 
 fn removePhisFromBlock(block: *common.ir.BasicBlock, alloc: std.mem.Allocator) !void {
     var new_instructions = ArrayList(Instruction).empty;
+    try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
     errdefer new_instructions.deinit(alloc);
     for (block.instructions.items) |*instruction| {
         switch (instruction.*) {

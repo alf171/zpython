@@ -76,7 +76,7 @@ fn appendBlocks(
     for (blocks, 0..) |block, i| {
         std.debug.assert(block.id == @as(common.ir.BlockId, @intCast(i)));
         const start = res.lines.items.len;
-        for (block.instructions.items) |instruction| {
+        for (block.instructions.items) |*instruction| {
             var line: AllocLine = .{
                 .instruction_index = instruction_index.*,
                 .uses = RegisterOperands.init(alloc),
@@ -87,7 +87,7 @@ fn appendBlocks(
             };
             errdefer line.deinit();
             // set move flag and store locals for later use
-            switch (instruction) {
+            switch (instruction.*) {
                 .lir => |lir| {
                     switch (lir) {
                         .function_call => line.clobber_caller_saved = true,
@@ -113,10 +113,10 @@ fn appendBlocks(
                 }
             }
             // get uses
-            var uses = try instruction.getUses(alloc);
+            var uses = try instruction.getUsePtrs(alloc);
             defer uses.deinit(alloc);
             for (uses.items) |use| {
-                switch (use) {
+                switch (use.value()) {
                     .top => |top| {
                         const reg = reg_classes.get(top.operand) catch |err| {
                             std.debug.print(
@@ -130,7 +130,7 @@ fn appendBlocks(
                     },
                     .local => |id| {
                         const src = locals.get(id) orelse {
-                            switch (instruction) {
+                            switch (instruction.*) {
                                 .lir => |lir| switch (lir) {
                                     .load_local => |ll| {
                                         std.debug.print("cant find local \"{s}\"\n", .{ll.local.name});
