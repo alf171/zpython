@@ -205,6 +205,10 @@ pub const Instruction = union(enum) {
         dst: ?TypedOperand,
         args: []TypedOperand,
     },
+    size_of: struct {
+        dst: TypedOperand,
+        operand_type: TypeInfo,
+    },
     // deglate to LIR impl
     lir: LirInstruction,
     unkown,
@@ -336,6 +340,10 @@ pub const Instruction = union(enum) {
                     arg.deinit(alloc);
                 }
                 alloc.free(cc.args);
+            },
+            .size_of => |so| {
+                so.dst.deinit(alloc);
+                so.operand_type.deinit(alloc);
             },
             .lir => |*lir| lir.deinit(alloc),
             else => {},
@@ -608,6 +616,7 @@ pub const Instruction = union(enum) {
             .class_init => |*ci| .{ .top = &ci.dst },
             .class_alloc => |*ca| .{ .top = &ca.dst },
             .closure_create => |*cc| .{ .top = &cc.dst },
+            .size_of => |*so| .{ .top = &so.dst },
             .lir => |*l| return l.getDefinePtrs(),
             else => |e| {
                 debugPrint("getDefines cant handle {s}\n", .{@tagName(e)});
@@ -734,6 +743,7 @@ pub const Instruction = union(enum) {
                     try res.append(alloc, .{ .top = capture });
                 }
             },
+            .size_of => {},
             .lir => |*l| return l.getUsePtrs(alloc),
             else => |e| {
                 debugPrint("getUses cant handle {s}\n", .{@tagName(e)});
@@ -861,6 +871,10 @@ pub const Instruction = union(enum) {
                 .dst = try h.dst.clone(alloc),
                 .src = try h.src.clone(alloc),
             } },
+            .size_of => |so| .{ .size_of = .{
+                .dst = try so.dst.clone(alloc),
+                .operand_type = try so.operand_type.clone(alloc),
+            } },
             .lir => |*lir| .{
                 .lir = try lir.clone(alloc),
             },
@@ -904,6 +918,11 @@ pub const Instruction = union(enum) {
         }
 
         switch (instruction.*) {
+            .size_of => |*so| {
+                const concrete = try so.operand_type.substitute(bindings, alloc);
+                so.operand_type.deinit(alloc);
+                so.operand_type = concrete;
+            },
             .lir => |*lir| switch (lir.*) {
                 .move => |*move| switch (move.src) {
                     .constant => |constant| {

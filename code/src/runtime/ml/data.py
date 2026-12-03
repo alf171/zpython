@@ -17,6 +17,7 @@ from ml.kernels import add_matmul as _add_matmul_gpu
 from ml.kernels import where as _where_gpu
 from ml.kernels import where_gt as _where_gt_gpu
 from ml.kernels import exp as _exp_gpu
+from ml.kernels import sqrt as _sqrt_gpu
 from ml.kernels import sum_rows as _sum_rows_gpu
 from ml.kernels import sum_cols as _sum_cols_gpu
 from ml.kernels import max_rows as _max_rows_gpu
@@ -205,6 +206,12 @@ class TensorData[T]:
         zero: T = 0
         res = TensorData.empty((self.rows, self.cols), zero)
         _exp_gpu(res.data, self.data, (self.rows * self.cols, 1, 1))
+        return res
+
+    def sqrt(self) -> TensorData[T]:
+        zero: T = 0
+        res = TensorData.empty((self.rows, self.cols), zero)
+        _sqrt_gpu(res.data, self.data, (self.rows * self.cols, 1, 1))
         return res
 
     # NOTE: consider support axes: array[i32]

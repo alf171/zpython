@@ -104,6 +104,9 @@ def evaluate_uncached[T](node: Uop[T]) -> TensorData[T]:
     elif node.op == Ops.EXP:
         lhs = evaluate(cast(Uop[T], node.src[0]))
         return lhs.exp()
+    elif node.op == Ops.SQRT:
+        lhs = evaluate(cast(Uop[T], node.src[0]))
+        return lhs.sqrt()
     elif node.op == Ops.SUM:
         lhs = evaluate(cast(Uop[T], node.src[0]))
         return lhs.sum(node.axis)

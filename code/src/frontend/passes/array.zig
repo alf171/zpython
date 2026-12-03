@@ -24,6 +24,14 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
 
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {
+                // HACK: do this in a diff pass
+                .size_of => |so| {
+                    const bytes = try so.operand_type.sizeOfType();
+                    try new_instructions.append(alloc, .{ .lir = .{ .move = .{
+                        .dst = try so.dst.clone(alloc),
+                        .src = .{ .constant = .{ .i64 = @intCast(bytes) } },
+                    } } });
+                },
                 .array_alloc => |aa| {
                     const elem_type = aa.dst.type.getElementType();
                     const elem_size: TypedOperand = .{

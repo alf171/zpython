@@ -7,10 +7,10 @@ class Linear[T](Module):
         self.bias: Tensor[T] = bias
         # super().__init__()
     """
-    y = x*W^T + b
+    y = x*weights^T + bias
     where x: [batch_size, in_features]
-    W: [out_features, in_features]
-    b: [out_features]
+    weights: [out_features, in_features]
+    bias: [out_features]
     """
     def forward(self, x: Tensor[T]) -> Tensor[T]:
         projected = x @ self.weights.transpose()

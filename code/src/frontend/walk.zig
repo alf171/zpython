@@ -50,7 +50,7 @@ const PyObject = c.PyObject;
 
 const ExprKind = enum { BinOp, UnaryOp, Compare, Constant, Name, Call, List, Tuple, Subscript, IfExp, Attribute, BoolOp, FString, Lambda, Dict, Unknown };
 
-const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuWait, OpenAt, Read, Close, Cast };
+const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuWait, OpenAt, Read, Close, Cast, SizeOf };
 
 const BoolOp = enum { And, Or };
 
@@ -2053,6 +2053,22 @@ fn walkNamedCall(
                 } } }, alloc);
                 return try dst.clone(alloc);
             },
+            .SizeOf => {
+                if (c.PyList_Size(args) != 1) return error.InvalidArgCount;
+                const arg = c.PyList_GetItem(args, 0) orelse return error.InvalidArgCount;
+                const operand_type = try parseTypeAnnotation(arg, ir_builder, alloc);
+                errdefer operand_type.deinit(alloc);
+
+                const dst: TypedOperand = .{
+                    .operand = ir_builder.nextTemp(),
+                    .type = .i64,
+                };
+                try ir_builder.emit(.{ .size_of = .{
+                    .dst = dst,
+                    .operand_type = operand_type,
+                } }, alloc);
+                return dst;
+            },
         }
     }
     // class constructor
@@ -3126,6 +3142,7 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
     if (std.mem.eql(u8, name, "workgroup_barrier")) return .WorkgroupBarrier;
     if (std.mem.eql(u8, name, "gpu_wait")) return .GpuWait;
     if (std.mem.eql(u8, name, "cast")) return .Cast;
+    if (std.mem.eql(u8, name, "sizeof")) return .SizeOf;
     return null;
 }
 

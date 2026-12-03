@@ -211,6 +211,11 @@ def exp[U](out: array[U], a: array[U]) -> None:
     out[i] = exp2(a[i] * log2_e)
 
 @gpu(sync=False)
+def sqrt[U](out: array[U], a: array[U]) -> None:
+    i = global_id(0)
+    out[i] = sqrt(a[i])
+
+@gpu(sync=False)
 def sum_cols[U](out: array[U], a: TensorData[U]) -> None:
     col = global_id(0)
     total: U = 0

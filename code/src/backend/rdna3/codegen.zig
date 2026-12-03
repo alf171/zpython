@@ -547,21 +547,36 @@ pub fn emitKernel(
                         }
                     },
                     .unaryop => |uo| {
+                        const dst = try abi.regFor(uo.dst.operand);
+                        const src = try abi.regFor(uo.src.operand);
+                        std.debug.assert(dst.count == 1);
+                        std.debug.assert(dst.reg_type == .vgpr);
+                        std.debug.assert(src.count == 1);
+                        std.debug.assert(src.reg_type == .vgpr);
                         switch (uo.op) {
                             .exp2 => {
-                                const dst = try abi.regFor(uo.dst.operand);
-                                const src = try abi.regFor(uo.src.operand);
                                 switch (uo.src.type) {
                                     .f32 => {
-                                        std.debug.assert(dst.count == 1);
-                                        std.debug.assert(dst.reg_type == .vgpr);
-                                        std.debug.assert(src.count == 1);
-                                        std.debug.assert(src.reg_type == .vgpr);
                                         try out.print(alloc, "\tv_exp_f32 v{d}, v{d}\n", .{ dst.base, src.base });
                                     },
-                                    // TODO: impl
+                                    // exp2(0) => 0, exp2(1) => 1
                                     .bool, .i32 => {
                                         std.debug.print("swallowing exception from exp(bool, i32)\n", .{});
+                                    },
+                                    else => |e| {
+                                        std.debug.print("cant handle {s}\n", .{@tagName(e)});
+                                        return error.NotImpl;
+                                    },
+                                }
+                            },
+                            .sqrt => {
+                                switch (uo.src.type) {
+                                    .f32 => {
+                                        try out.print(alloc, "\tv_sqrt_f32 v{d}, v{d}\n", .{ dst.base, src.base });
+                                    },
+                                    // sqrt(0) => 0, sqrt(1) => 1
+                                    .bool => {
+                                        try out.print(alloc, "\tv_mov_b32 v{d}, v{d}\n", .{ dst.base, src.base });
                                     },
                                     else => |e| {
                                         std.debug.print("cant handle {s}\n", .{@tagName(e)});

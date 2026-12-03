@@ -139,8 +139,20 @@ class Tensor[T]:
 
     def exp(self) -> Tensor[T]:
         uop: Uop[T] = Uop([self.uop], Ops.EXP, self.uop.shape, 0)
-        res = Tensor._init(uop)
-        return res
+        return Tensor._init(uop)
+
+    def sqrt(self) -> Tensor[T]:
+        uop: Uop[T] = Uop([self.uop], Ops.SQRT, self.uop.shape, 0)
+        return Tensor._init(uop)
+
+    #y=1/(1+exp(-x))
+    def sigmoid(self) -> Tensor[T]:
+        one: T = 1
+        ones = Tensor.fill(self.uop.shape, one)
+        return ones / (ones + (-self).exp())
+
+    def silu(self) -> Tensor[T]:
+        return self * self.sigmoid()
 
     def sum(self, axis: i32) -> Tensor[T]:
         return Tensor._init(self.uop.sum(axis))

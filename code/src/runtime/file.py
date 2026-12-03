@@ -4,9 +4,9 @@ class File:
         self.fd: i32 = openat(i32(-100), path, i32(0), i32(0))
         # assert self.fd >= 0
 
-    def readinto(self, buffer: array[char]) -> int:
+    def readinto[T](self, buffer: array[T]) -> int:
         # assert self.fd >= 0
-        count = read(self.fd, buffer, int(len(buffer)))
+        count = read(self.fd, buffer, int(len(buffer)) * sizeof(T))
         # assert count >= 0
         return count
 
