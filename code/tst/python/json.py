@@ -1,0 +1,6 @@
+root = Json.loads('{"foo": 42}')
+print(atoi(cast(str, root.get("foo", cast(dict[str, dict[str, str]]|str, "1")))))
+# root = Json.loads('{"model": {"vocab": {"a": 64}}}')
+# model = cast(dict[str, dict[str, str]], root["model"])
+# vocab = cast(dict[str, str], model["vocab"])
+# print(atoi(vocab["a"]))

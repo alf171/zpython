@@ -148,7 +148,6 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                     } } });
                     instruction.deinit(alloc);
                 },
-                // len
                 .len => |l| {
                     if (l.src.type != .instance) {
                         try new_instructions.append(alloc, instruction.*);
@@ -368,6 +367,23 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                         },
                     } });
                     instruction.deinit(alloc);
+                },
+                .instrinsic_call => |ic| {
+                    if (ic.op != .atoi or ic.args[0].type != .instance) {
+                        try new_instructions.append(alloc, instruction.*);
+                        continue;
+                    }
+                    const instance = ic.args[0].type.instance;
+                    const class = &program.classes.items[instance.class_id];
+                    const method = class.kind.record.findMethod("__atoi__") orelse {
+                        return error.CantFindBuiltin;
+                    };
+                    const label = try alloc.dupe(u8, method.function_label);
+                    try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
+                        .dst = ic.dst,
+                        .callee = .{ .direct = label },
+                        .args = ic.args,
+                    } } });
                 },
                 else => try new_instructions.append(alloc, instruction.*),
             }

@@ -58,3 +58,7 @@ class str:
         terminator: char = '\0'
         data[left + right] = terminator
         return str(data)
+
+    def __atoi__(self) -> i32:
+        # ugly cast to move past header
+        return atoi(cast(int, self.data) + 8)

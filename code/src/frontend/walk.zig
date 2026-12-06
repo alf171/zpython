@@ -50,7 +50,7 @@ const PyObject = c.PyObject;
 
 const ExprKind = enum { BinOp, UnaryOp, Compare, Constant, Name, Call, List, Tuple, Subscript, IfExp, Attribute, BoolOp, FString, Lambda, Dict, Unknown };
 
-const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuWait, OpenAt, Read, Close, Cast, SizeOf };
+const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuWait, OpenAt, Read, Close, Cast, SizeOf, Atoi };
 
 const BoolOp = enum { And, Or };
 
@@ -752,6 +752,8 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                     return try dst.clone(alloc);
                 },
                 else => |e| {
+                    errdefer value.deinit(alloc);
+                    errdefer index.deinit(alloc);
                     std.debug.print("cant handle {s}\n", .{@tagName(e)});
                     return error.UnsupportedIndex;
                 },
@@ -1869,20 +1871,24 @@ fn walkNamedCall(
 
                 return try dst.clone(alloc);
             },
-            .Exp, .Log, .Cos, .SRand => |intrin| {
+            .Exp, .Log, .Cos, .SRand, .Atoi => |intrin| {
                 std.debug.assert(c.PyList_Size(args) == 1);
                 const arg = c.PyList_GetItem(args, 0);
                 std.debug.assert(arg != null);
                 const callee_arg = try walkExpr(arg, ir_builder, null, alloc);
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try callee_arg.type.clone(alloc),
+                    .type = switch (intrin) {
+                        .Atoi => .i32,
+                        else => try callee_arg.type.clone(alloc),
+                    },
                 };
                 const op: Intrinsic = switch (intrin) {
                     .Exp => .exp,
                     .Log => .log,
                     .Cos => .cos,
                     .SRand => .srand,
+                    .Atoi => .atoi,
                     else => unreachable,
                 };
                 const c_args = try alloc.alloc(TypedOperand, 1);
@@ -3143,6 +3149,7 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
     if (std.mem.eql(u8, name, "gpu_wait")) return .GpuWait;
     if (std.mem.eql(u8, name, "cast")) return .Cast;
     if (std.mem.eql(u8, name, "sizeof")) return .SizeOf;
+    if (std.mem.eql(u8, name, "atoi")) return .Atoi;
     return null;
 }
 

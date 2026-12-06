@@ -20,6 +20,12 @@ class dict[K, V]:
         index = self._get(key)
         return self.values[index]
 
+    def get(self, key: K, default: V) -> V:
+        index = self._get(key)
+        if self.occupied[index]:
+            return self.values[index]
+        return default
+
     # @inline
     def __setitem__(self, key: K, value: V) -> None:
         # at 70% occupancy, expand our dictionary

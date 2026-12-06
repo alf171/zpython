@@ -228,6 +228,10 @@ pub const TypeInfo = union(enum) {
             },
             .@"union" => |u| {
                 var members = try alloc.alloc(TypeInfo, u.members.len);
+                errdefer {
+                    for (members) |member| member.deinit(alloc);
+                    alloc.free(members);
+                }
                 for (u.members, 0..) |member, i| {
                     members[i] = try member.clone(alloc);
                 }

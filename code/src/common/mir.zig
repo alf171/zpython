@@ -54,6 +54,7 @@ pub const Intrinsic = enum {
     cos,
     rand,
     srand,
+    atoi,
 
     pub fn libSymbol(self: @This(), t: ?TypeInfo) !?[]const u8 {
         return switch (self) {
@@ -80,6 +81,7 @@ pub const Intrinsic = enum {
             },
             .rand => "rand",
             .srand => "srand",
+            .atoi => "atoi",
         };
     }
 };

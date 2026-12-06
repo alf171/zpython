@@ -60,8 +60,17 @@ fn rewriteFunction(
                             } } });
                             instruction.deinit(alloc);
                         },
+                        // just return int
+                        .i64 => {
+                            try new_instructions.append(alloc, .{ .lir = .{ .move = .{
+                                .dst = try h.dst.clone(alloc),
+                                .src = .{ .top = try h.src.clone(alloc) },
+                            } } });
+                            instruction.deinit(alloc);
+                            continue;
+                        },
                         else => |e| {
-                            std.debug.print("cant handle {s}\n", .{@tagName(e)});
+                            std.debug.print("cant handle {s} in {s}\n", .{ @tagName(e), function.label });
                             return error.NotImpl;
                         },
                     }
