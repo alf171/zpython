@@ -578,6 +578,13 @@ pub fn emitKernel(
                                     .bool => {
                                         try out.print(alloc, "\tv_mov_b32 v{d}, v{d}\n", .{ dst.base, src.base });
                                     },
+                                    .i32 => {
+                                        // cast bc sqrt instruction only works on floats
+                                        try out.print(alloc, "\tv_cvt_f32_i32 v{d}, v{d}\n", .{ dst.base, src.base });
+                                        try out.print(alloc, "\tv_sqrt_f32 v{d}, v{d}\n", .{ dst.base, dst.base });
+                                        // cast back
+                                        try out.print(alloc, "\tv_cvt_i32_f32 v{d}, v{d}\n", .{ dst.base, dst.base });
+                                    },
                                     else => |e| {
                                         std.debug.print("cant handle {s}\n", .{@tagName(e)});
                                         return error.NotImpl;
