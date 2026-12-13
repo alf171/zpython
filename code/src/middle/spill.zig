@@ -64,8 +64,8 @@ pub fn spillRegInFunction(
                                 spill_slot = function.nextMem();
                             }
                             try new_instructions.append(alloc, Instruction{ .lir = .{ .move = .{
-                                .dst = .{ .operand = t1, .type = try use_top.type.clone(alloc) },
-                                .src = .{ .top = .{ .operand = spill_slot.?, .type = try use_top.type.clone(alloc) } },
+                                .dst = .{ .operand = t1, .type = use_top.type },
+                                .src = .{ .top = .{ .operand = spill_slot.?, .type = use_top.type } },
                             } } });
                             instruction.replaceUses(spilled, t1);
                             break;
@@ -84,8 +84,8 @@ pub fn spillRegInFunction(
                             spill_slot = function.nextMem();
                         }
                         try new_instructions.append(alloc, Instruction{ .lir = .{ .move = .{
-                            .dst = .{ .operand = spill_slot.?, .type = try define_top.type.clone(alloc) },
-                            .src = .{ .top = .{ .operand = t2, .type = try define_top.type.clone(alloc) } },
+                            .dst = .{ .operand = spill_slot.?, .type = define_top.type },
+                            .src = .{ .top = .{ .operand = t2, .type = define_top.type } },
                         } } });
                         continue;
                     }

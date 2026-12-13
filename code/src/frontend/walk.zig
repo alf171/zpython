@@ -10,6 +10,7 @@ const parseDecorators = @import("python.zig").parseDecorators;
 const parseTypeAnnotation = @import("python.zig").parseTypeAnnotation;
 const parseConstant = @import("python.zig").parseConstant;
 const makeStringLiteral = @import("python.zig").makeStringLiteral;
+const inferReturnType = @import("sema.zig").inferReturnType;
 const diagnostics = @import("diagnostics.zig");
 
 const Function = @import("common").function.Function;
@@ -19,6 +20,7 @@ const ParsedConstant = @import("common").function.ParsedConstant;
 const BasicBlock = @import("common").ir.BasicBlock;
 const TypeBindings = @import("common").types.TypeBindings;
 const TypeInfo = @import("common").types.TypeInfo;
+const TypeId = @import("common").types.TypeId;
 const Operand = @import("common").alloc.Operand;
 const TypedOperand = @import("common").alloc.TypedOperand;
 const ValueRef = @import("common").ir.ValueRef;
@@ -197,7 +199,7 @@ fn walkClassDef(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocato
                     std.debug.assert(value_ast != null);
                     const value_obj = c.PyObject_GetAttrString(value_ast, "value");
                     std.debug.assert(value_obj != null);
-                    const value_expr = try parseConstant(value_obj, null, alloc);
+                    const value_expr = try parseConstant(value_obj, null, ir_builder, alloc);
                     const value = switch (value_expr) {
                         .immediate => |imm| switch (imm) {
                             .i64 => |int| int,
@@ -231,7 +233,7 @@ fn walkAugAssignment(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.All
 
     const result: TypedOperand = .{
         .operand = ir_builder.nextTemp(),
-        .type = try lhs_value.type.clone(alloc),
+        .type = lhs_value.type,
     };
     try ir_builder.emit(.{ .lir = .{ .binop = .{
         .dst = result,
@@ -257,6 +259,7 @@ fn walkAssignment(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Alloca
 
 fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *IrBuilder, alloc: std.mem.Allocator) !void {
     const expr = getExprKind(lhs);
+    const rhs_type = ir_builder.program.type_store.get(rhs_value.type);
     switch (expr) {
         // Assign(targets=[Name(id='x', ctx=Store())], value=Constant(value=3))
         .Name => {
@@ -264,13 +267,13 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
             std.debug.assert(id_obj != null);
             const id = c.PyUnicode_AsUTF8(id_obj);
 
-            const local = try ir_builder.currentScope().getOrCreateLocal(std.mem.span(id), null, alloc);
+            const local = try ir_builder.currentScope().getOrCreateLocal(std.mem.span(id), null, &ir_builder.program.type_store, alloc);
             try ir_builder.currentScope().putLocalValues(local, rhs_value, alloc);
             try ir_builder.emit(.{ .lir = .{ .store_local = .{
                 .local = .{
                     .id = local,
                     .name = try alloc.dupe(u8, std.mem.span(id)),
-                    .type = try rhs_value.type.clone(alloc),
+                    .type = rhs_value.type,
                 },
                 .src = try rhs_value.clone(alloc),
             } } }, alloc);
@@ -284,15 +287,15 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
             const value_obj = c.PyObject_GetAttrString(lhs, "value");
             std.debug.assert(value_obj != null);
             const container = try walkExpr(value_obj, ir_builder, null, alloc);
-            defer container.deinit(alloc);
+            const container_type = ir_builder.program.type_store.get(container.type);
 
-            switch (container.type) {
+            switch (container_type) {
                 .array, .lds_ptr => {
-                    const element_type = container.type.getElementType();
-                    if (!element_type.equal(rhs_value.type)) {
+                    const element_type = container_type.getElementType(ir_builder.program.type_store);
+                    if (!element_type.equal(rhs_type)) {
                         const expected = try element_type.toDisplayName(&ir_builder.program, alloc);
                         defer alloc.free(expected);
-                        const actual = try rhs_value.type.toDisplayName(&ir_builder.program, alloc);
+                        const actual = try rhs_type.toDisplayName(&ir_builder.program, alloc);
                         defer alloc.free(actual);
                         diagnostics.report(lhs, ir_builder.current_file, "cannot assign {s} to element of type {s}", .{ actual, expected });
                         return error.DiagnosticReported;
@@ -327,20 +330,20 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
                 if (getExprKind(elt) != .Name) return error.UnsupportedTarget;
                 const index: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .i64,
+                    .type = try ir_builder.program.type_store.intern(.i64, alloc),
                 };
                 try ir_builder.emit(.{ .lir = .{ .move = .{
                     .dst = index,
                     .src = .{ .constant = .{ .i64 = @intCast(i) } },
                 } } }, alloc);
 
-                const elem_type = switch (rhs_value.type) {
-                    .tuple => |tuple| tuple.elements[i],
+                const elem_type = switch (rhs_type) {
+                    .tuple => |tuple| tuple[i],
                     else => return error.ExpectTuple,
                 };
                 const elem_dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try elem_type.clone(alloc),
+                    .type = elem_type,
                 };
 
                 try ir_builder.emit(.{ .subscript = .{
@@ -353,7 +356,7 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
                 std.debug.assert(id_obj != null);
                 const id = c.PyUnicode_AsUTF8(id_obj);
 
-                const local = try ir_builder.currentScope().getOrCreateLocal(std.mem.span(id), null, alloc);
+                const local = try ir_builder.currentScope().getOrCreateLocal(std.mem.span(id), null, &ir_builder.program.type_store, alloc);
 
                 try ir_builder.currentScope().putLocalValues(
                     local,
@@ -364,7 +367,7 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
                     .local = .{
                         .id = local,
                         .name = try alloc.dupe(u8, std.mem.span(id)),
-                        .type = try elem_type.clone(alloc),
+                        .type = elem_type,
                     },
                     .src = try elem_dst.clone(alloc),
                 } } }, alloc);
@@ -382,8 +385,8 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
             std.debug.assert(raw_field_name != null);
 
             const instance_expr = try walkExpr(instance_obj, ir_builder, null, alloc);
-            errdefer instance_expr.deinit(alloc);
-            const instance = switch (instance_expr.type) {
+            const instance_type = ir_builder.program.type_store.get(instance_expr.type);
+            const instance = switch (instance_type) {
                 .instance => |id| id,
                 else => return error.ExpectedInstance,
             };
@@ -395,7 +398,7 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
             if (field_idx == null) {
                 try class.fields.append(alloc, .{
                     .name = try alloc.dupe(u8, field_name),
-                    .type = try rhs_value.type.clone(alloc),
+                    .type = rhs_value.type,
                 });
                 field = &class.fields.items[class.fields.items.len - 1];
             } else {
@@ -403,7 +406,8 @@ fn storeAssignmentTarget(lhs: *PyObject, rhs_value: TypedOperand, ir_builder: *I
                 field = &class.fields.items[field_idx.?];
                 var bindings: TypeBindings = .init(alloc);
                 defer bindings.deinit(alloc);
-                try field.?.type.unify(rhs_value.type, &bindings, &ir_builder.program, alloc);
+                const field_type = ir_builder.program.type_store.get(field.?.type);
+                try field_type.unify(rhs_type, &bindings, &ir_builder.program, alloc);
             }
 
             try ir_builder.emit(.{ .field_store = .{
@@ -439,6 +443,7 @@ fn walkAnnotatedAssignment(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.m
             const local = try ir_builder.currentScope().getOrCreateLocal(
                 std.mem.span(target_id),
                 annotation_type,
+                &ir_builder.program.type_store,
                 alloc,
             );
             try ir_builder.currentScope().putLocalValues(local, rhs_value, alloc);
@@ -446,7 +451,7 @@ fn walkAnnotatedAssignment(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.m
                 .local = .{
                     .id = local,
                     .name = try alloc.dupe(u8, std.mem.span(target_id)),
-                    .type = try annotation_type.clone(alloc),
+                    .type = try ir_builder.program.type_store.intern(annotation_type, alloc),
                 },
                 .src = try rhs_value.clone(alloc),
             } } }, alloc);
@@ -477,7 +482,8 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             const rhs = try walkExpr(right, ir_builder, null, alloc);
             errdefer rhs.deinit(alloc);
 
-            const result_type: TypeInfo = switch (lhs.type) {
+            const lhs_type = ir_builder.program.type_store.get(lhs.type);
+            const result_type: TypeId = switch (lhs_type) {
                 .instance => |instance| blk: {
                     const class = ir_builder.getClass(instance.class_id);
                     const func = op.toClassBuiltin();
@@ -488,14 +494,13 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                     const function = ir_builder.getFunction(method.function_id) orelse {
                         return error.CantFindFunction;
                     };
-                    var bindings: TypeBindings = .init(alloc);
-                    defer bindings.deinit(alloc);
-                    const return_type = try bindings.inferReturnType(&ir_builder.program, function, &.{ lhs, rhs }, alloc);
-                    break :blk return_type;
+                    const return_type = try inferReturnType(&ir_builder.program, function, &.{ lhs, rhs }, alloc);
+                    defer return_type.deinit(alloc);
+                    break :blk try ir_builder.program.type_store.intern(return_type, alloc);
                 },
                 else => blk: {
-                    if (expected_type) |t| break :blk try t.clone(alloc);
-                    break :blk try lhs.type.clone(alloc);
+                    if (expected_type) |t| break :blk try ir_builder.program.type_store.intern(t, alloc);
+                    break :blk lhs.type;
                 },
             };
 
@@ -516,7 +521,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             const src = try walkExpr(operand_obj, ir_builder, expected_type, alloc);
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = try src.type.clone(alloc),
+                .type = src.type,
             };
             const op = try getUnaryOp(stmt);
             try ir_builder.emit(.{ .lir = .{ .unaryop = .{
@@ -533,7 +538,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             if (value_obj == c.Py_None()) {
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .none,
+                    .type = try ir_builder.program.type_store.intern(.none, alloc),
                 };
                 try ir_builder.emit(.{ .lir = .{ .move = .{
                     .dst = dst,
@@ -542,13 +547,13 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
 
                 return try dst.clone(alloc);
             }
-            const parsed_constant = try parseConstant(value_obj, expected_type, alloc);
+            const parsed_constant = try parseConstant(value_obj, expected_type, ir_builder, alloc);
             switch (parsed_constant) {
                 .immediate => |imm| {
                     const constant_type = if (expected_type) |t|
-                        try t.clone(alloc)
+                        try ir_builder.program.type_store.intern(try t.clone(alloc), alloc)
                     else
-                        imm.toType();
+                        try ir_builder.program.type_store.intern(imm.toType(), alloc);
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
                         .type = constant_type,
@@ -589,10 +594,11 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                         var bindings: TypeBindings = .init(alloc);
                         defer bindings.deinit(alloc);
 
-                        try function.params[0].type.unify(t, &bindings, &ir_builder.program, alloc);
-                        break :blk try function.return_type.substitute(&bindings, alloc);
+                        const func_param_type = ir_builder.program.type_store.get(function.params[0].type);
+                        try func_param_type.unify(t, &bindings, &ir_builder.program, alloc);
+                        break :blk try function.return_type.substitute(&bindings, &ir_builder.program.type_store, alloc);
                     },
-                    else => try t.getElementType().clone(alloc),
+                    else => try t.getElementType(ir_builder.program.type_store).clone(alloc),
                 }
             else
                 null;
@@ -611,18 +617,21 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             var bindings: TypeBindings = .init(alloc);
             defer bindings.deinit(alloc);
             // const return_type = try bindings.inferReturnType(&ir_builder.program, init_fn, &.{array}, alloc);
-            try TypeInfo.unify(init_fn.params[1].type, array.type, &bindings, &ir_builder.program, alloc);
-            const dst_args = try alloc.alloc(TypeInfo, class_record.type_params.len);
+            const array_type = ir_builder.program.type_store.get(array.type);
+            const param_type = ir_builder.program.type_store.get(init_fn.params[1].type);
+            try param_type.unify(array_type, &bindings, &ir_builder.program, alloc);
+            const dst_args = try alloc.alloc(TypeId, class_record.type_params.len);
+            defer alloc.free(dst_args);
             for (class_record.type_params, 0..) |type_param, i| {
                 const t = bindings.get(type_param.id) orelse return error.CantResolveType;
-                dst_args[i] = try t.clone(alloc);
+                dst_args[i] = try ir_builder.program.type_store.intern(t, alloc);
             }
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = .{ .instance = .{
+                .type = try ir_builder.program.type_store.intern(.{ .instance = .{
                     .class_id = class.id,
                     .args = dst_args,
-                } },
+                } }, alloc),
             };
             const args = try alloc.alloc(TypedOperand, 1);
             args[0] = array;
@@ -638,36 +647,37 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             const elts_obj = c.PyObject_GetAttrString(stmt, "elts");
             std.debug.assert(elts_obj != null);
             const len: usize = @intCast(c.PyList_Size(elts_obj));
-            const expected_elements = if (expected_type) |t|
+            const expected_element_ids: ?[]const TypeId = if (expected_type) |t|
                 switch (t) {
                     .tuple => |tup| blk: {
-                        if (tup.elements.len != len) return error.MismatchingTypes;
-                        break :blk tup.elements;
+                        if (tup.len != len) return error.MismatchingTypes;
+                        break :blk tup;
                     },
                     else => null,
                 }
             else
                 null;
             var elements = try alloc.alloc(ValueRef, len);
-            var element_types = try alloc.alloc(TypeInfo, len);
+            var element_type_ids = try alloc.alloc(TypeId, len);
+            defer alloc.free(element_type_ids);
             for (0..len) |i| {
                 const elem_obj = c.PyList_GetItem(elts_obj, @intCast(i));
                 std.debug.assert(elem_obj != null);
-                const expected_elem_type: ?TypeInfo = if (expected_elements) |elem|
-                    elem[i]
+                const expected_elem_type: ?TypeInfo = if (expected_element_ids) |elem_id|
+                    ir_builder.program.type_store.get(elem_id[i])
                 else
                     null;
                 const elem_op = try walkExpr(elem_obj, ir_builder, expected_elem_type, alloc);
                 elements[i] = ValueRef{
                     .top = elem_op,
                 };
-                element_types[i] = try elem_op.type.clone(alloc);
+                element_type_ids[i] = elem_op.type;
             }
 
             const dst = ir_builder.nextTemp();
             const typed_dst: TypedOperand = .{
                 .operand = dst,
-                .type = .{ .tuple = .{ .elements = element_types } },
+                .type = try ir_builder.program.type_store.intern(.{ .tuple = element_type_ids }, alloc),
             };
             try ir_builder.emit(.{
                 .tuple_literal = .{
@@ -687,13 +697,15 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             const value = try walkExpr(value_obj, ir_builder, null, alloc);
             const index = try walkExpr(slice, ir_builder, null, alloc);
 
-            switch (value.type) {
+            const value_type = ir_builder.program.type_store.get(value.type);
+            switch (value_type) {
                 .array, .lds_ptr => {
-                    const elem_type = value.type.getElementType();
+                    const elem_type = value_type.getElementType(ir_builder.program.type_store);
+                    const elem_id = try ir_builder.program.type_store.intern(elem_type, alloc);
 
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
-                        .type = try elem_type.clone(alloc),
+                        .type = elem_id,
                     };
                     try ir_builder.emit(.{ .subscript = .{
                         .dst = dst,
@@ -712,11 +724,11 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                     const raw_index = c.PyLong_AsLong(index_value_obj);
                     const tuple_index: usize = @intCast(raw_index);
                     if (tuple_index < 0) return error.TupleIndexOutOfBounds;
-                    if (tuple_index >= tuple.elements.len) return error.TupleIndexOutOfBounds;
+                    if (tuple_index >= tuple.len) return error.TupleIndexOutOfBounds;
 
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
-                        .type = try tuple.elements[tuple_index].clone(alloc),
+                        .type = tuple[tuple_index],
                     };
                     try ir_builder.emit(.{ .subscript = .{
                         .dst = dst,
@@ -737,10 +749,11 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                     var bindings: TypeBindings = .init(alloc);
                     defer bindings.deinit(alloc);
                     const return_type = try bindings.inferReturnType(&ir_builder.program, getitem_function, &.{ value, index }, alloc);
+                    defer return_type.deinit(alloc);
 
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
-                        .type = return_type,
+                        .type = try ir_builder.program.type_store.intern(return_type, alloc),
                     };
 
                     try ir_builder.emit(.{ .subscript = .{
@@ -773,18 +786,19 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 const local_info = &scope.locals.items[resolved.local];
                 // closure invoked
                 if (resolved.scope != ir_builder.current_scope) {
-                    const captured_type = (scope.local_values.map.get(resolved.local) orelse {
+                    const captured_type_id = (scope.local_values.map.get(resolved.local) orelse {
                         return error.CantFindCapturedValue;
                     }).type;
                     const env_operand = ir_builder.function_closure_env orelse return error.CantFindEnv;
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
-                        .type = try captured_type.clone(alloc),
+                        .type = captured_type_id,
                     };
+                    const captured_type = ir_builder.program.type_store.get(captured_type_id);
                     const idx = try ir_builder.currentFunction().getOrCreateCapture(name, resolved.scope, local_info.id, captured_type, alloc);
                     const env: TypedOperand = .{
                         .operand = env_operand,
-                        .type = .ptr,
+                        .type = try ir_builder.program.type_store.intern(.ptr, alloc),
                     };
                     try ir_builder.emit(.{ .load_capture = .{
                         .dst = try dst.clone(alloc),
@@ -800,7 +814,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 }
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try local_info.type.clone(alloc),
+                    .type = local_info.type,
                 };
                 try ir_builder.emit(.{ .lir = .{ .load_local = .{
                     .dst = dst,
@@ -812,7 +826,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             if (ir_builder.findImportModule(name)) |module_id| {
                 return .{
                     .operand = .unknown,
-                    .type = .{ .module = module_id },
+                    .type = try ir_builder.program.type_store.intern(.{ .module = module_id }, alloc),
                 };
             }
 
@@ -825,16 +839,16 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                     ir_builder.findFunction(name);
             };
             if (maybe_function) |function| {
-                var params = try alloc.alloc(TypeInfo, function.params.len);
+                var params = try alloc.alloc(TypeId, function.params.len);
                 for (function.params, 0..) |param, i| {
-                    params[i] = try param.type.clone(alloc);
+                    params[i] = param.type;
                 }
                 const function_dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .{ .callable = .{
+                    .type = try ir_builder.program.type_store.intern(.{ .callable = .{
                         .params = params,
-                        .returns = try (try function.return_type.clone(alloc)).toOwnedPointer(alloc),
-                    } },
+                        .returns = try ir_builder.program.type_store.intern(function.return_type, alloc),
+                    } }, alloc),
                 };
                 // declare function we will return
                 try ir_builder.emit(.{ .lir = .{ .function_ref = .{
@@ -861,17 +875,19 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             errdefer rhs.deinit(alloc);
             const op = try getCompareOp(stmt);
             // handle overrides of compare operators
-            const result_type: TypeInfo = switch (lhs.type) {
+            const lhs_type = ir_builder.program.type_store.get(lhs.type);
+            const rhs_type = ir_builder.program.type_store.get(rhs.type);
+            const result_type: TypeInfo = switch (lhs_type) {
                 .instance => |instance| blk: {
                     const class = ir_builder.getClass(instance.class_id);
                     switch (class.kind) {
                         .record => {
                             const func = op.toClassBuiltin() orelse break :blk .bool;
                             const method = class.kind.record.findMethod(func) orelse {
-                                if (rhs.type != .instance) {
-                                    const lhs_name = try lhs.type.toDisplayName(&ir_builder.program, alloc);
+                                if (rhs_type != .instance) {
+                                    const lhs_name = try lhs_type.toDisplayName(&ir_builder.program, alloc);
                                     defer alloc.free(lhs_name);
-                                    const rhs_name = try rhs.type.toDisplayName(&ir_builder.program, alloc);
+                                    const rhs_name = try rhs_type.toDisplayName(&ir_builder.program, alloc);
                                     defer alloc.free(rhs_name);
                                     std.debug.print("operator `{s}` is not supported between `{s}` and `{s}`\n", .{ op.symbol(), lhs_name, rhs_name });
                                     return error.InvalidComparisonForDefault;
@@ -892,9 +908,10 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 },
                 else => .bool,
             };
+            defer result_type.deinit(alloc);
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = result_type,
+                .type = try ir_builder.program.type_store.intern(result_type, alloc),
             };
 
             try ir_builder.emit(.{ .lir = .{ .binop = .{
@@ -936,7 +953,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
 
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = try if_value.type.clone(alloc),
+                .type = if_value.type,
             };
             try ir_builder.emit(.{ .lir = .{ .select = .{
                 .dst = dst,
@@ -970,7 +987,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
 
                             const dst: TypedOperand = .{
                                 .operand = ir_builder.nextTemp(),
-                                .type = .{ .@"enum" = class.id },
+                                .type = try ir_builder.program.type_store.intern(.{ .@"enum" = class.id }, alloc),
                             };
 
                             try ir_builder.emit(.{ .lir = .{ .move = .{
@@ -986,11 +1003,11 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             }
             // Attribute(value=Name(id='self', ctx=Load()), attr='name', ctx=Store())
             const instance_expr = try walkExpr(value_ast, ir_builder, null, alloc);
-            errdefer instance_expr.deinit(alloc);
-            const instance = switch (instance_expr.type) {
+            const instance_expr_type = ir_builder.program.type_store.get(instance_expr.type);
+            const instance = switch (instance_expr_type) {
                 .instance => |id| id,
                 else => {
-                    const got = try instance_expr.type.toString(alloc);
+                    const got = try instance_expr_type.toString(ir_builder.program.type_store, alloc);
                     defer alloc.free(got);
                     std.debug.print("attribute must be an instance; got {s}\n", .{got});
                     return error.UnexpectedType;
@@ -1003,17 +1020,18 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 return error.DiagnosticReported;
             };
             const field = &class.kind.record.fields.items[field_index];
-            const resolved_field_type = class.kind.record.resolveFieldType(field, instance, alloc) catch |err| switch (err) {
+            const resolved_field_type = class.kind.record.resolveFieldType(field, instance, &ir_builder.program.type_store, alloc) catch |err| switch (err) {
                 error.ErasedTypeAccess => {
                     diagnostics.report(stmt, ir_builder.current_file, "cannot access field '{s}' through erased type '{s}'", .{ name, class.name });
                     return error.DiagnosticReported;
                 },
                 else => return err,
             };
+            defer resolved_field_type.deinit(alloc);
 
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = resolved_field_type,
+                .type = try ir_builder.program.type_store.intern(resolved_field_type, alloc),
             };
             try ir_builder.emit(.{ .field_load = .{
                 .dst = dst,
@@ -1038,7 +1056,8 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                     const lhs_obj = c.PyList_GetItem(values_obj, 0);
                     std.debug.assert(lhs_obj != null);
                     const lhs = try walkExpr(lhs_obj, ir_builder, null, alloc);
-                    std.debug.assert(lhs.type == .bool);
+                    const lhs_type = ir_builder.program.type_store.get(lhs.type);
+                    std.debug.assert(lhs_type == .bool);
                     var result = lhs;
                     var i: isize = 1;
                     while (i < size) : (i += 1) {
@@ -1046,10 +1065,11 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                         const rhs_obj = c.PyList_GetItem(values_obj, i);
                         std.debug.assert(rhs_obj != null);
                         const rhs = try walkExpr(rhs_obj, ir_builder, null, alloc);
-                        std.debug.assert(rhs.type == .bool);
+                        const rhs_type = ir_builder.program.type_store.get(rhs.type);
+                        std.debug.assert(rhs_type == .bool);
                         const dst: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = .bool,
+                            .type = try ir_builder.program.type_store.intern(.bool, alloc),
                         };
                         try ir_builder.emit(.{
                             .lir = .{ .select = .{
@@ -1088,7 +1108,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 if (result) |lhs| {
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
-                        .type = try lhs.type.clone(alloc),
+                        .type = lhs.type,
                     };
                     try ir_builder.emit(.{
                         .lir = .{ .binop = .{
@@ -1104,7 +1124,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 }
             }
             return result orelse blk: {
-                const string = try makeStringLiteral("", alloc);
+                const string = try makeStringLiteral("", &ir_builder.program.type_store, alloc);
                 const composite = string.composite;
 
                 const dst: TypedOperand = .{
@@ -1142,7 +1162,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 const name = std.mem.span(c.PyUnicode_AsUTF8(name_obj));
                 params[i] = .{
                     .name = try alloc.dupe(u8, name),
-                    .type = try callable.params[i].clone(alloc),
+                    .type = callable.params[i],
                 };
             }
             const id = ir_builder.nextFunctionId();
@@ -1155,7 +1175,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 ir_builder.current_module_name,
                 params,
                 try alloc.alloc(TypeParam, 0),
-                try callable.returns.*.clone(alloc),
+                ir_builder.program.type_store.get(callable.returns),
                 ir_builder.function_origin,
                 .host,
                 false,
@@ -1171,7 +1191,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             // first param is function closure
             const env: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = .ptr,
+                .type = try ir_builder.program.type_store.intern(.ptr, alloc),
             };
             try ir_builder.emit(.{ .function_param = .{
                 .label = try alloc.dupe(u8, function.label),
@@ -1184,7 +1204,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             for (ir_builder.currentFunction().params, 0..) |param, i| {
                 const f_dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try param.type.clone(alloc),
+                    .type = param.type,
                 };
                 try ir_builder.emit(.{
                     .function_param = .{
@@ -1195,23 +1215,30 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                         .index = i + @intFromBool(function.captures.items.len > 0),
                     },
                 }, alloc);
-                const local = try ir_builder.currentScope().getOrCreateLocal(param.name, param.type, alloc);
+                const param_type = ir_builder.program.type_store.get(param.type);
+                const local = try ir_builder.currentScope().getOrCreateLocal(param.name, param_type, &ir_builder.program.type_store, alloc);
                 try ir_builder.currentScope().putLocalValues(local, try f_dst.clone(alloc), alloc);
             }
             const body_obj = c.PyObject_GetAttrString(stmt, "body");
             std.debug.assert(body_obj != null);
             // lambda dont have explicit returns!
-            const body = try walkExpr(body_obj, ir_builder, callable.returns.*, alloc);
+            const body = try walkExpr(
+                body_obj,
+                ir_builder,
+                ir_builder.program.type_store.get(callable.returns),
+                alloc,
+            );
+            const body_type = ir_builder.program.type_store.get(body.type);
             // handle null case as no return!
             try ir_builder.emit(.{ .lir = .{ .function_return = .{
-                .value = if (body.type != .none) body else null,
+                .value = if (body_type != .none) body else null,
             } } }, alloc);
 
             ir_builder.leaveFunction(function_context);
 
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = try callable_type.clone(alloc),
+                .type = try ir_builder.program.type_store.intern(callable_type, alloc),
             };
 
             const lambda_function = ir_builder.getFunction(id).?;
@@ -1221,7 +1248,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             // propogate env type_params
             for (ir_builder.currentFunction().type_params) |*type_param| {
                 for (lambda_function.captures.items) |capture| {
-                    if (!capture.type.containsGenericVariable(type_param.id)) continue;
+                    if (!capture.type.containsGenericVariable(type_param.id, ir_builder.program.type_store)) continue;
                     try lambda_type_params.append(alloc, try type_param.clone(alloc));
                     // append a generic variable once hopefully
                     break;
@@ -1269,32 +1296,37 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                     else => return error.TypeMismatch,
                 };
                 if (instance.args.?.len != 2) return error.TypeMismatch;
-                expected_key_type = instance.args.?[0];
-                expected_value_type = instance.args.?[1];
+                expected_key_type = ir_builder.program.type_store.get(instance.args.?[0]);
+                expected_value_type = ir_builder.program.type_store.get(instance.args.?[1]);
             }
             const keys = try walkArray(keys_obj, ir_builder, expected_key_type, alloc);
+            const keys_type = ir_builder.program.type_store.get(keys.type);
+            std.debug.assert(keys_type == .array);
             const values = try walkArray(values_obj, ir_builder, expected_value_type, alloc);
-            std.debug.assert(keys.type == .array);
-            std.debug.assert(values.type == .array);
+            const values_type = ir_builder.program.type_store.get(values.type);
+            std.debug.assert(values_type == .array);
             const class = ir_builder.findClass("dict") orelse return error.ClassNotLoaded;
             const class_record = &class.kind.record;
             const init_method = class_record.findMethod("__init__") orelse return error.CantFindInit;
             const init_fn = ir_builder.getFunction(init_method.function_id) orelse return error.CantFindFunction;
             var bindings: TypeBindings = .init(alloc);
             defer bindings.deinit(alloc);
-            try TypeInfo.unify(init_fn.params[1].type, keys.type, &bindings, &ir_builder.program, alloc);
-            try TypeInfo.unify(init_fn.params[2].type, values.type, &bindings, &ir_builder.program, alloc);
-            const dst_args = try alloc.alloc(TypeInfo, class_record.type_params.len);
+            const e_keys_type = ir_builder.program.type_store.get(init_fn.params[1].type);
+            try e_keys_type.unify(keys_type, &bindings, &ir_builder.program, alloc);
+            const e_values_type = ir_builder.program.type_store.get(init_fn.params[2].type);
+            try e_values_type.unify(values_type, &bindings, &ir_builder.program, alloc);
+            const dst_args = try alloc.alloc(TypeId, class_record.type_params.len);
+            defer alloc.free(dst_args);
             for (class_record.type_params, 0..) |type_param, i| {
                 const t = bindings.get(type_param.id) orelse return error.CantResolveType;
-                dst_args[i] = try t.clone(alloc);
+                dst_args[i] = try ir_builder.program.type_store.intern(t, alloc);
             }
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = .{ .instance = .{
+                .type = try ir_builder.program.type_store.intern(.{ .instance = .{
                     .class_id = class.id,
                     .args = dst_args,
-                } },
+                } }, alloc),
             };
             const args = try alloc.alloc(TypedOperand, 2);
             args[0] = keys;
@@ -1331,7 +1363,7 @@ fn walkArray(elements: *PyObject, ir_builder: *IrBuilder, expected_elem_type: ?T
             .Constant => {
                 const value = c.PyObject_GetAttrString(elem, "value");
 
-                const constant = try parseConstant(value, expected_elem_type, alloc);
+                const constant = try parseConstant(value, expected_elem_type, ir_builder, alloc);
                 switch (constant) {
                     .immediate => |imm| {
                         try result.append(alloc, .{ .constant = imm });
@@ -1357,16 +1389,16 @@ fn walkArray(elements: *PyObject, ir_builder: *IrBuilder, expected_elem_type: ?T
             },
         }
     }
-    const elem_type: TypeInfo = if (expected_elem_type) |e|
-        try e.clone(alloc)
+    const elem_id: TypeId = if (expected_elem_type) |e|
+        try ir_builder.program.type_store.intern(e, alloc)
     else if (result.items.len == 0)
         // cant infer type from element so push to later
-        .any
+        try ir_builder.program.type_store.intern(.any, alloc)
     else
-        try result.items[0].toType(alloc);
-    const dst_type: TypeInfo = .{
-        .array = .{ .element = try elem_type.toOwnedPointer(alloc) },
-    };
+        try ir_builder.program.type_store.intern(try result.items[0].toType(ir_builder.program.type_store, alloc), alloc);
+    const dst_type: TypeId = try ir_builder.program.type_store.intern(.{
+        .array = elem_id,
+    }, alloc);
 
     const array: TypedOperand = .{
         .operand = ir_builder.nextTemp(),
@@ -1428,7 +1460,7 @@ fn walkNamedCall(
                 }
                 // FIXME: hack bc of print/func pass orders
                 if (end == null) {
-                    const literal = try makeStringLiteral("\n", alloc);
+                    const literal = try makeStringLiteral("\n", &ir_builder.program.type_store, alloc);
                     const composite = literal.composite;
                     const buffer: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
@@ -1440,9 +1472,10 @@ fn walkNamedCall(
                     } }, alloc);
                     end = try wrapString(buffer, ir_builder, alloc);
                 }
-                switch (src.type) {
+                const src_type = ir_builder.program.type_store.get(src.type);
+                switch (src_type) {
                     .instance => {
-                        const class = ir_builder.getClass(src.type.instance.class_id);
+                        const class = ir_builder.getClass(src_type.instance.class_id);
                         const method = class.kind.record.findMethod("__print__") orelse {
                             std.debug.print("cant find __print__ for {s}\n", .{class.name});
                             return error.CantFindPrint;
@@ -1456,7 +1489,7 @@ fn walkNamedCall(
                             var res = try alloc.alloc(TypedOperand, 2);
                             res[0] = src;
                             // default param of "\n" handled manually
-                            const str = try makeStringLiteral("\n", alloc);
+                            const str = try makeStringLiteral("\n", &ir_builder.program.type_store, alloc);
                             const composite = str.composite;
                             const default_end: TypedOperand = .{
                                 .operand = ir_builder.nextTemp(),
@@ -1485,7 +1518,10 @@ fn walkNamedCall(
                     },
                 }
 
-                return .{ .operand = .unknown, .type = .any };
+                return .{
+                    .operand = .unknown,
+                    .type = try ir_builder.program.type_store.intern(.any, alloc),
+                };
             },
             .Write => {
                 std.debug.assert(c.PyList_Size(args) == 3);
@@ -1498,17 +1534,22 @@ fn walkNamedCall(
                 const arg2 = c.PyList_GetItem(args, 2);
                 std.debug.assert(arg2 != null);
                 const len = try walkExpr(arg2, ir_builder, null, alloc);
-                switch (buf.type) {
+
+                const buf_type = ir_builder.program.type_store.get(buf.type);
+                switch (buf_type) {
                     .array => {
                         // gross but we need to increment past the book keeping size value
-                        const eight: TypedOperand = .{ .operand = ir_builder.nextTemp(), .type = .i64 };
+                        const eight: TypedOperand = .{
+                            .operand = ir_builder.nextTemp(),
+                            .type = try ir_builder.program.type_store.intern(.i64, alloc),
+                        };
                         try ir_builder.emit(.{ .lir = .{ .move = .{
                             .dst = eight,
                             .src = .{ .constant = .{ .i64 = 8 } },
                         } } }, alloc);
                         const data: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = .ptr,
+                            .type = try ir_builder.program.type_store.intern(.ptr, alloc),
                         };
                         // write returns a pointer
                         try ir_builder.emit(.{ .lir = .{ .binop = .{
@@ -1548,7 +1589,10 @@ fn walkNamedCall(
                         return error.UnsupportedWriteType;
                     },
                 }
-                return .{ .operand = .unknown, .type = .none };
+                return .{
+                    .operand = .unknown,
+                    .type = try ir_builder.program.type_store.intern(.none, alloc),
+                };
             },
             .OpenAt => {
                 std.debug.assert(c.PyList_Size(args) == 4);
@@ -1565,7 +1609,8 @@ fn walkNamedCall(
                 std.debug.assert(arg3 != null);
                 const mode = try walkExpr(arg3, ir_builder, .i32, alloc);
 
-                switch (path.type) {
+                const path_type = ir_builder.program.type_store.get(path.type);
+                switch (path_type) {
                     .instance => |instance| {
                         const class = ir_builder.getClassRecord(instance.class_id);
                         const method = class.findMethod("__openat__") orelse {
@@ -1579,7 +1624,7 @@ fn walkNamedCall(
 
                         const dst: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = .i32,
+                            .type = try ir_builder.program.type_store.intern(.i32, alloc),
                         };
                         try ir_builder.emit(.{ .lir = .{ .function_call = .{
                             .dst = dst,
@@ -1591,16 +1636,19 @@ fn walkNamedCall(
                     .array => {
                         const dst: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = .i32,
+                            .type = try ir_builder.program.type_store.intern(.i32, alloc),
                         };
-                        const eight: TypedOperand = .{ .operand = ir_builder.nextTemp(), .type = .i64 };
+                        const eight: TypedOperand = .{
+                            .operand = ir_builder.nextTemp(),
+                            .type = try ir_builder.program.type_store.intern(.i64, alloc),
+                        };
                         try ir_builder.emit(.{ .lir = .{ .move = .{
                             .dst = eight,
                             .src = .{ .constant = .{ .i64 = 8 } },
                         } } }, alloc);
                         const data: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = .ptr,
+                            .type = try ir_builder.program.type_store.intern(.ptr, alloc),
                         };
                         // read returns a pointer
                         try ir_builder.emit(.{ .lir = .{ .binop = .{
@@ -1636,17 +1684,21 @@ fn walkNamedCall(
                 std.debug.assert(arg2 != null);
                 const count = try walkExpr(arg2, ir_builder, .i64, alloc);
 
-                switch (buf.type) {
+                const buf_type = ir_builder.program.type_store.get(buf.type);
+                switch (buf_type) {
                     .array => {
                         // gross but we need to increment past the book keeping size value
-                        const eight: TypedOperand = .{ .operand = ir_builder.nextTemp(), .type = .i64 };
+                        const eight: TypedOperand = .{
+                            .operand = ir_builder.nextTemp(),
+                            .type = try ir_builder.program.type_store.intern(.i64, alloc),
+                        };
                         try ir_builder.emit(.{ .lir = .{ .move = .{
                             .dst = eight,
                             .src = .{ .constant = .{ .i64 = 8 } },
                         } } }, alloc);
                         const data: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = .ptr,
+                            .type = try ir_builder.program.type_store.intern(.ptr, alloc),
                         };
                         // read returns a pointer
                         try ir_builder.emit(.{ .lir = .{ .binop = .{
@@ -1662,7 +1714,7 @@ fn walkNamedCall(
                         read_args[2] = count;
                         const dst: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = .i64,
+                            .type = try ir_builder.program.type_store.intern(.i64, alloc),
                         };
                         try ir_builder.emit(.{ .lir = .{ .function_call = .{
                             .dst = dst,
@@ -1688,7 +1740,7 @@ fn walkNamedCall(
 
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .i32,
+                    .type = try ir_builder.program.type_store.intern(.i32, alloc),
                 };
                 try ir_builder.emit(.{ .lir = .{ .function_call = .{
                     .dst = dst,
@@ -1705,7 +1757,7 @@ fn walkNamedCall(
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
                     // HACK: dont hardcode width
-                    .type = .i32,
+                    .type = try ir_builder.program.type_store.intern(.i32, alloc),
                 };
                 try ir_builder.emit(.{ .len = .{
                     .dst = dst,
@@ -1723,9 +1775,10 @@ fn walkNamedCall(
 
                         const start: TypedOperand = .{
                             .operand = ir_builder.nextTemp(),
-                            .type = try end.type.clone(alloc),
+                            .type = end.type,
                         };
-                        const zero: ConstValue = switch (start.type) {
+                        const start_type = ir_builder.program.type_store.get(start.type);
+                        const zero: ConstValue = switch (start_type) {
                             .i64 => .{ .i64 = 0 },
                             .i32 => .{ .i32 = 0 },
                             else => return error.InvalidRangeType,
@@ -1755,18 +1808,13 @@ fn walkNamedCall(
                 const dst = ir_builder.nextTemp();
 
                 const type_: TypeInfo = .{
-                    .lazy = .{
-                        .value = try TypeInfo.toOwnedPointer(.{
-                            .iterable = .{
-                                // .element = try TypeInfo.toOwnedPointer(.i64, alloc),
-                                .element = try (try bounds.end.type.clone(alloc)).toOwnedPointer(alloc),
-                            },
-                        }, alloc),
-                    },
+                    .lazy = try ir_builder.program.type_store.intern(.{
+                        .iterable = bounds.end.type,
+                    }, alloc),
                 };
                 const typed_dst: TypedOperand = .{
                     .operand = dst,
-                    .type = type_,
+                    .type = try ir_builder.program.type_store.intern(type_, alloc),
                 };
                 try ir_builder.emit(.{ .range = .{
                     .dst = typed_dst,
@@ -1790,7 +1838,7 @@ fn walkNamedCall(
                 const value = try walkExpr(arg0, ir_builder, null, alloc);
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = dst_type,
+                    .type = try ir_builder.program.type_store.intern(dst_type, alloc),
                 };
                 try ir_builder.emit(.{ .lir = .{ .cast = .{
                     .dst = dst,
@@ -1808,7 +1856,7 @@ fn walkNamedCall(
 
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .i32,
+                    .type = try ir_builder.program.type_store.intern(.i32, alloc),
                 };
 
                 switch (f) {
@@ -1833,13 +1881,15 @@ fn walkNamedCall(
                 std.debug.assert(c.PyList_Size(args) == 2);
                 const lhs_obj = c.PyList_GetItem(args, 0);
                 const lhs = try walkExpr(lhs_obj, ir_builder, expected_type, alloc);
+                const lhs_type = ir_builder.program.type_store.get(lhs.type);
                 const rhs_obj = c.PyList_GetItem(args, 1);
-                const rhs = try walkExpr(rhs_obj, ir_builder, lhs.type, alloc);
+                const rhs = try walkExpr(rhs_obj, ir_builder, lhs_type, alloc);
+                const rhs_type = ir_builder.program.type_store.get(rhs.type);
 
-                if (!lhs.type.equal(rhs.type)) {
-                    const lhs_type_str = try lhs.type.toString(alloc);
+                if (!lhs_type.equal(rhs_type)) {
+                    const lhs_type_str = try lhs_type.toString(ir_builder.program.type_store, alloc);
                     defer alloc.free(lhs_type_str);
-                    const rhs_type_str = try rhs.type.toString(alloc);
+                    const rhs_type_str = try rhs_type.toString(ir_builder.program.type_store, alloc);
                     defer alloc.free(rhs_type_str);
                     std.debug.print("lhs type ({s}) and rhs type ({s}) do not match\n", .{ lhs_type_str, rhs_type_str });
                     return error.MatchTypesDontMatch;
@@ -1847,7 +1897,7 @@ fn walkNamedCall(
 
                 const compare: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .bool,
+                    .type = try ir_builder.program.type_store.intern(.bool, alloc),
                 };
 
                 try ir_builder.emit(.{ .lir = .{ .binop = .{
@@ -1859,7 +1909,7 @@ fn walkNamedCall(
 
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try lhs.type.clone(alloc),
+                    .type = lhs.type,
                 };
 
                 try ir_builder.emit(.{ .lir = .{ .select = .{
@@ -1879,8 +1929,8 @@ fn walkNamedCall(
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
                     .type = switch (intrin) {
-                        .Atoi => .i32,
-                        else => try callee_arg.type.clone(alloc),
+                        .Atoi => try ir_builder.program.type_store.intern(.i32, alloc),
+                        else => callee_arg.type,
                     },
                 };
                 const op: Intrinsic = switch (intrin) {
@@ -1904,7 +1954,7 @@ fn walkNamedCall(
                 std.debug.assert(c.PyList_Size(args) == 0);
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .i32,
+                    .type = try ir_builder.program.type_store.intern(.i32, alloc),
                 };
                 try ir_builder.emit(.{ .instrinsic_call = .{
                     .dst = dst,
@@ -1920,7 +1970,7 @@ fn walkNamedCall(
                 const callee_arg = try walkExpr(arg, ir_builder, null, alloc);
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try callee_arg.type.clone(alloc),
+                    .type = callee_arg.type,
                 };
                 const op: UnaryOp = switch (uop) {
                     .Sqrt => .sqrt,
@@ -1939,12 +1989,12 @@ fn walkNamedCall(
                 const arg = c.PyList_GetItem(args, 0);
                 std.debug.assert(arg != null);
                 const value = try walkExpr(arg, ir_builder, null, alloc);
-                defer value.deinit(alloc);
+                const value_type = ir_builder.program.type_store.get(value.type);
 
-                const type_name = try value.type.toDisplayName(&ir_builder.program, alloc);
+                const type_name = try value_type.toDisplayName(&ir_builder.program, alloc);
                 defer alloc.free(type_name);
 
-                const string = try makeStringLiteral(type_name, alloc);
+                const string = try makeStringLiteral(type_name, &ir_builder.program.type_store, alloc);
                 const composite = string.composite;
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
@@ -1965,7 +2015,7 @@ fn walkNamedCall(
 
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .i64,
+                    .type = try ir_builder.program.type_store.intern(.i64, alloc),
                 };
 
                 try ir_builder.emit(.{ .hash = .{
@@ -1984,7 +2034,7 @@ fn walkNamedCall(
                 const t = expected_type orelse return error.TypeNotFound;
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try t.clone(alloc),
+                    .type = try ir_builder.program.type_store.intern(t, alloc),
                 };
                 try ir_builder.emit(.{ .array_alloc = .{
                     .dst = dst,
@@ -2003,7 +2053,7 @@ fn walkNamedCall(
                 const t = expected_type orelse return error.TypeNotFound;
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try t.clone(alloc),
+                    .type = try ir_builder.program.type_store.intern(t, alloc),
                 };
                 const literal = c.PyObject_GetAttrString(arg, "value");
                 std.debug.assert(literal != null);
@@ -2023,7 +2073,10 @@ fn walkNamedCall(
                 } }, alloc);
                 try ir_builder.emit(.{ .lir = .s_barrier }, alloc);
 
-                return .{ .operand = .unknown, .type = .none };
+                return .{
+                    .operand = .unknown,
+                    .type = try ir_builder.program.type_store.intern(.none, alloc),
+                };
             },
             .GpuWait => {
                 const size: usize = @intCast(c.PyList_Size(args));
@@ -2040,17 +2093,21 @@ fn walkNamedCall(
                     .args = fc_args,
                     .callee = .{ .direct = try alloc.dupe(u8, "gpu_wait") },
                 } } }, alloc);
-                return .{ .operand = .unknown, .type = .none };
+                return .{
+                    .operand = .unknown,
+                    .type = try ir_builder.program.type_store.intern(.bool, alloc),
+                };
             },
             .Cast => {
                 std.debug.assert(c.PyList_Size(args) == 2);
                 const arg0 = c.PyList_GetItem(args, 0);
                 std.debug.assert(arg0 != null);
                 const target_type = try parseTypeAnnotation(arg0, ir_builder, alloc);
+                defer target_type.deinit(alloc);
                 const arg1 = c.PyList_GetItem(args, 1);
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = target_type,
+                    .type = try ir_builder.program.type_store.intern(target_type, alloc),
                 };
                 const src = try walkExpr(arg1, ir_builder, target_type, alloc);
                 try ir_builder.emit(.{ .lir = .{ .move = .{
@@ -2067,7 +2124,7 @@ fn walkNamedCall(
 
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = .i64,
+                    .type = try ir_builder.program.type_store.intern(.i64, alloc),
                 };
                 try ir_builder.emit(.{ .size_of = .{
                     .dst = dst,
@@ -2096,7 +2153,8 @@ fn walkNamedCall(
         // bind constructor generics!
         if (expected_type) |t| {
             if (t == .instance) {
-                try init.params[0].type.unify(t, &constructor_bindings, &ir_builder.program, alloc);
+                const param0_type = ir_builder.program.type_store.get(init.params[0].type);
+                try param0_type.unify(t, &constructor_bindings, &ir_builder.program, alloc);
             }
         }
     }
@@ -2132,7 +2190,7 @@ fn walkNamedCall(
     for (0..@intCast(c.PyList_Size(args))) |i| {
         const arg_obj = c.PyList_GetItem(args, @intCast(i));
         std.debug.assert(arg_obj != null);
-        const param_type = if (constructor_init) |init|
+        const param_type: ?TypeId = if (constructor_init) |init|
             init.params[i + 1].type
         else if (direct_callee) |function|
             // hack to protect against type inference on work_items
@@ -2143,30 +2201,34 @@ fn walkNamedCall(
         else
             null;
         // handle generics in expected_type
-        const resolved_param_type: ?TypeInfo = if (param_type) |t|
-            t.substitute(&constructor_bindings, alloc) catch |err| switch (err) {
+        const resolved_param_type: ?TypeInfo = if (param_type) |id| blk: {
+            const t = ir_builder.program.type_store.get(id);
+            break :blk t.substitute(&constructor_bindings, &ir_builder.program.type_store, alloc) catch |err| switch (err) {
                 error.ExpectedBinding => null,
                 else => return err,
-            }
-        else
-            null;
+            };
+        } else null;
         defer if (resolved_param_type) |t| t.deinit(alloc);
         const arg = try walkExpr(arg_obj, ir_builder, resolved_param_type, alloc);
         try arguments.append(alloc, arg);
         if (constructor_init) |init| {
-            try init.params[i + 1].type.unify(arg.type, &constructor_bindings, &ir_builder.program, alloc);
+            const t = ir_builder.program.type_store.get(init.params[i + 1].type);
+            const arg_type = ir_builder.program.type_store.get(arg.type);
+            try t.unify(arg_type, &constructor_bindings, &ir_builder.program, alloc);
         }
     }
 
     if (ir_builder.getLocal(name_slice) catch null) |local_id| {
         if (ir_builder.currentScope().local_values.map.get(local_id)) |callee| {
-            if (callee.type == .callable) {
-                const maybe_dst: ?TypedOperand = if (callee.type.callable.returns.* == .none)
+            const callee_type = ir_builder.program.type_store.get(callee.type);
+            if (callee_type == .callable) {
+                const return_type = ir_builder.program.type_store.get(callee_type.callable.returns);
+                const maybe_dst: ?TypedOperand = if (return_type == .none)
                     null
                 else
                     .{
                         .operand = ir_builder.nextTemp(),
-                        .type = callee.type.callable.returns.*,
+                        .type = try ir_builder.program.type_store.intern(return_type, alloc),
                     };
 
                 try ir_builder.emit(.{
@@ -2178,7 +2240,10 @@ fn walkNamedCall(
                 }, alloc);
 
                 if (maybe_dst) |dst| return dst;
-                return TypedOperand{ .operand = .unknown, .type = .none };
+                return TypedOperand{
+                    .operand = .unknown,
+                    .type = try ir_builder.program.type_store.intern(.none, alloc),
+                };
             }
         }
     }
@@ -2192,27 +2257,29 @@ fn walkNamedCall(
         const init = constructor_init orelse return error.CantFindInit;
 
         for (init.params[1..], arguments.items) |param, arg| {
-            try TypeInfo.unify(param.type, arg.type, &constructor_bindings, &ir_builder.program, alloc);
+            const param_type = ir_builder.program.type_store.get(param.type);
+            const arg_type = ir_builder.program.type_store.get(arg.type);
+            try param_type.unify(arg_type, &constructor_bindings, &ir_builder.program, alloc);
         }
 
-        const instance_args = try alloc.alloc(TypeInfo, class.kind.record.type_params.len);
-        errdefer alloc.free(instance_args);
+        const instance_args = try alloc.alloc(TypeId, class.kind.record.type_params.len);
+        defer alloc.free(instance_args);
 
         for (class.kind.record.type_params, 0..) |type_param, i| {
             const bound_type = constructor_bindings.get(type_param.id) orelse {
                 return error.ExpectedBinding;
             };
-            instance_args[i] = try bound_type.clone(alloc);
+            instance_args[i] = try ir_builder.program.type_store.intern(bound_type, alloc);
         }
 
         const dst: TypedOperand = .{
             .operand = ir_builder.nextTemp(),
-            .type = .{
+            .type = try ir_builder.program.type_store.intern(.{
                 .instance = .{
                     .class_id = class.id,
                     .args = instance_args,
                 },
-            },
+            }, alloc),
         };
         try ir_builder.emit(.{ .class_init = .{
             .dst = dst,
@@ -2297,7 +2364,7 @@ fn walkMethodCall(
                 const t = expected_type orelse return error.TypeNotFound;
                 const dst: TypedOperand = .{
                     .operand = ir_builder.nextTemp(),
-                    .type = try t.clone(alloc),
+                    .type = try ir_builder.program.type_store.intern(t, alloc),
                 };
                 try ir_builder.emit(.{
                     .class_alloc = .{ .dst = dst },
@@ -2321,9 +2388,9 @@ fn walkMethodCall(
             }
         }
         var receiver_expr: ?TypedOperand = try walkExpr(instance_obj, ir_builder, null, alloc);
-        errdefer if (receiver_expr) |*value| value.deinit(alloc);
+        const reciever_type = ir_builder.program.type_store.get(receiver_expr.?.type);
         // FIXME: cleanup this code now that it handles fields of type callable now too
-        const method = switch (receiver_expr.?.type) {
+        const method = switch (reciever_type) {
             .instance => |inst| module_blk: {
                 const class = ir_builder.getClass(inst.class_id);
                 if (class.kind.record.findMethod(method_name)) |method_info| {
@@ -2333,13 +2400,15 @@ fn walkMethodCall(
                         return error.CantFindFunction;
                     };
                 } else if (class.kind.record.findField(method_name)) |field| {
-                    if (field.type != .callable) {
+                    const field_type = ir_builder.program.type_store.get(field.type);
+                    if (field_type != .callable) {
                         std.debug.print("cant invoke {s}\n", .{method_name});
                         return error.UncallableField;
                     }
+                    const dst_type = try class.kind.record.resolveFieldType(field, inst, &ir_builder.program.type_store, alloc);
                     const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
-                        .type = try class.kind.record.resolveFieldType(field, inst, alloc),
+                        .type = try ir_builder.program.type_store.intern(dst_type, alloc),
                     };
                     const field_index = class.kind.record.findFieldIdx(method_name) orelse return error.CantFindField;
                     try ir_builder.emit(.{ .field_load = .{
@@ -2347,18 +2416,14 @@ fn walkMethodCall(
                         .instance = receiver_expr.?,
                         .field_index = field_index,
                     } }, alloc);
-                    const callable = dst.type.callable;
-                    const result: ?TypedOperand = if (callable.returns.* != .none) .{
+                    const callable = dst_type.callable;
+                    const return_type = ir_builder.program.type_store.get(callable.returns);
+                    const result: ?TypedOperand = if (return_type != .none) .{
                         .operand = ir_builder.nextTemp(),
-                        .type = try callable.returns.*.clone(alloc),
+                        .type = try ir_builder.program.type_store.intern(return_type, alloc),
                     } else null;
                     var arguments: ArrayList(TypedOperand) = .empty;
-                    errdefer {
-                        for (arguments.items) |arg| {
-                            arg.type.deinit(alloc);
-                        }
-                        arguments.deinit(alloc);
-                    }
+                    errdefer arguments.deinit(alloc);
                     const args_obj = c.PyObject_GetAttrString(stmt, "args");
                     std.debug.assert(args_obj != null);
                     for (0..@intCast(c.PyList_Size(args_obj))) |i| {
@@ -2374,7 +2439,10 @@ fn walkMethodCall(
                             .args = try arguments.toOwnedSlice(alloc),
                         },
                     }, alloc);
-                    return if (result) |r| try r.clone(alloc) else .{ .operand = .unknown, .type = .any };
+                    return if (result) |r| try r.clone(alloc) else .{
+                        .operand = .unknown,
+                        .type = try ir_builder.program.type_store.intern(.any, alloc),
+                    };
                 }
                 std.debug.print("cant find method `{s}` on class `{s}`\n", .{ method_name, class.name });
                 return error.CantFindMethod;
@@ -2390,12 +2458,7 @@ fn walkMethodCall(
     };
 
     var arguments: ArrayList(TypedOperand) = .empty;
-    errdefer {
-        for (arguments.items) |arg| {
-            arg.type.deinit(alloc);
-        }
-        arguments.deinit(alloc);
-    }
+    errdefer arguments.deinit(alloc);
 
     // instance expression, <remaining args>
     if (self) |value| {
@@ -2435,17 +2498,13 @@ fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, all
     const slice_obj = PyObject.GetAttrString(func, "slice");
     std.debug.assert(slice_obj != null);
 
-    var type_args: ArrayList(TypeInfo) = .empty;
-    errdefer {
-        for (type_args.items) |arg| {
-            arg.deinit(alloc);
-        }
-        type_args.deinit(alloc);
-    }
+    var type_args: ArrayList(TypeId) = .empty;
+    defer type_args.deinit(alloc);
 
+    const type_id = try parseTypeAnnotation(slice_obj, ir_builder, alloc);
     try type_args.append(
         alloc,
-        try parseTypeAnnotation(slice_obj, ir_builder, alloc),
+        try ir_builder.program.type_store.intern(type_id, alloc),
     );
 
     if (type_args.items.len != class.kind.record.type_params.len) {
@@ -2470,10 +2529,10 @@ fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, all
 
     const dst: TypedOperand = .{
         .operand = ir_builder.nextTemp(),
-        .type = .{ .instance = .{
+        .type = try ir_builder.program.type_store.intern(.{ .instance = .{
             .class_id = class.id,
-            .args = try type_args.toOwnedSlice(alloc),
-        } },
+            .args = type_args.items,
+        } }, alloc),
     };
 
     try ir_builder.emit(.{ .class_init = .{
@@ -2482,7 +2541,7 @@ fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, all
         .class_id = class.id,
     } }, alloc);
 
-    return try dst.clone(alloc);
+    return dst;
 }
 
 // If(test=Compare(...), body=[...], orelse=[...])
@@ -2595,7 +2654,7 @@ pub fn walkIf(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator)
 
             const typed_dst: TypedOperand = .{
                 .operand = dst,
-                .type = try then_value.?.type.clone(alloc),
+                .type = then_value.?.type,
             };
             try ir_builder.emit(.{
                 .phi = .{ .dst = typed_dst, .inputs = inputs },
@@ -2668,17 +2727,18 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
     std.debug.assert(iter != null);
 
     const expr = try walkExpr(iter, ir_builder, null, alloc);
-    defer expr.deinit(alloc);
-    std.debug.assert(expr.type.isIterable() or expr.type == .instance);
+    const expr_type = ir_builder.program.type_store.get(expr.type);
+    std.debug.assert(expr_type.isIterable(ir_builder.program.type_store) or expr_type == .instance);
 
+    const index0_type: TypeInfo = switch (expr_type) {
+        .array, .instance => .i64,
+        else => expr_type.getElementType(ir_builder.program.type_store),
+    };
     const index0: TypedOperand = .{
         .operand = ir_builder.nextTemp(),
-        .type = switch (expr.type) {
-            .array, .instance => .i64,
-            else => try expr.type.getElementType().clone(alloc),
-        },
+        .type = try ir_builder.program.type_store.intern(index0_type, alloc),
     };
-    const zero: ConstValue = switch (index0.type) {
+    const zero: ConstValue = switch (index0_type) {
         .i64 => .{ .i64 = 0 },
         .i32 => .{ .i32 = 0 },
         else => |e| {
@@ -2704,11 +2764,15 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
                 ir_builder_.currentScope().local_values.map.get(local) orelse return error.NotFound
             else
                 body_.iterator;
+            const iterable_type = ir_builder_.program.type_store.get(iterable.type);
             var dst: ?TypedOperand = null;
-            switch (iterable.type) {
+            switch (iterable_type) {
                 .tuple => {
                     std.debug.print("tuple\n", .{});
-                    dst = .{ .operand = value, .type = .any };
+                    dst = .{
+                        .operand = value,
+                        .type = try ir_builder_.program.type_store.intern(.any, alloc_),
+                    };
                     try ir_builder_.emit(.{ .subscript = .{
                         .dst = dst.?,
                         .src = try iterable.clone(alloc_),
@@ -2716,9 +2780,10 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
                     } }, alloc_);
                 },
                 .array => {
+                    const elem_type = iterable_type.getElementType(ir_builder_.program.type_store);
                     dst = .{
                         .operand = value,
-                        .type = try iterable.type.getElementType().clone(alloc_),
+                        .type = try ir_builder_.program.type_store.intern(elem_type, alloc_),
                     };
                     try ir_builder_.emit(.{ .subscript = .{
                         .dst = dst.?,
@@ -2728,7 +2793,10 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
                 },
                 .iterable => {
                     std.debug.print("iterable\n", .{});
-                    dst = .{ .operand = value, .type = .any };
+                    dst = .{
+                        .operand = value,
+                        .type = try ir_builder_.program.type_store.intern(.any, alloc_),
+                    };
                     try ir_builder_.emit(.{ .subscript = .{
                         .dst = dst.?,
                         .src = try iterable.clone(alloc_),
@@ -2736,9 +2804,10 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
                     } }, alloc_);
                 },
                 .lazy => {
+                    const elem_type = iterable_type.getElementType(ir_builder_.program.type_store);
                     dst = .{
                         .operand = value,
-                        .type = try iterable.type.getElementType().clone(alloc_),
+                        .type = try ir_builder_.program.type_store.intern(elem_type, alloc_),
                     };
                     try ir_builder_.emit(.{ .subscript = .{
                         .dst = dst.?,
@@ -2762,10 +2831,11 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
                     var bindings: TypeBindings = .init(alloc_);
                     defer bindings.deinit(alloc_);
                     const dst_type: TypeInfo = try bindings.inferReturnType(&ir_builder_.program, function, args, alloc_);
+                    defer dst_type.deinit(alloc_);
 
                     dst = .{
                         .operand = value,
-                        .type = dst_type,
+                        .type = try ir_builder_.program.type_store.intern(dst_type, alloc_),
                     };
                     try ir_builder_.emit(.{ .lir = .{ .function_call = .{
                         .dst = dst.?,
@@ -2776,9 +2846,11 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
                 else => return error.CantIndexInto,
             }
 
+            const dst_type = ir_builder_.program.type_store.get(dst.?.type);
             const local = try ir_builder_.currentScope().getOrCreateLocal(
                 body_.condition_var_name,
-                dst.?.type,
+                dst_type,
+                &ir_builder_.program.type_store,
                 alloc_,
             );
             try ir_builder_.currentScope().local_values.map.put(
@@ -2789,7 +2861,7 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
                 .local = .{
                     .id = local,
                     .name = try alloc_.dupe(u8, body_.condition_var_name),
-                    .type = try dst.?.type.clone(alloc_),
+                    .type = dst.?.type,
                 },
                 .src = try dst.?.clone(alloc_),
             } } }, alloc_);
@@ -2798,9 +2870,10 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
             // index += 1
             const one: TypedOperand = .{
                 .operand = ir_builder_.nextTemp(),
-                .type = try index.type.clone(alloc_),
+                .type = index.type,
             };
-            const one_value: ConstValue = switch (one.type) {
+            const one_type = ir_builder_.program.type_store.get(one.type);
+            const one_value: ConstValue = switch (one_type) {
                 .i64 => .{ .i64 = 1 },
                 .i32 => .{ .i32 = 1 },
                 else => return error.InvalidRange,
@@ -2812,13 +2885,13 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
 
             const index_next: TypedOperand = .{
                 .operand = ir_builder_.nextTemp(),
-                .type = try index.type.clone(alloc_),
+                .type = index.type,
             };
             try ir_builder_.emit(.{ .lir = .{ .binop = .{
                 .dst = index_next,
                 .lhs = index,
                 .op = .{ .bop = .add },
-                .rhs = try one.clone(alloc_),
+                .rhs = one,
             } } }, alloc_);
             carries[0].next = index_next;
         }
@@ -2836,7 +2909,7 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
 
     const len_temp: TypedOperand = .{
         .operand = ir_builder.nextTemp(),
-        .type = try index0.type.clone(alloc),
+        .type = index0.type,
     };
 
     try ir_builder.emit(.{ .len = .{
@@ -2852,7 +2925,7 @@ pub fn walkFor(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator
         const id = c.PyUnicode_AsUTF8(id_obj);
         std.debug.assert(id != null);
 
-        break :blk try ir_builder.currentScope().getOrCreateLocal(std.mem.span(id), null, alloc);
+        break :blk try ir_builder.currentScope().getOrCreateLocal(std.mem.span(id), null, &ir_builder.program.type_store, alloc);
     } else null;
 
     try walkLoop(
@@ -2911,7 +2984,7 @@ fn walkFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, allo
     for (function.params, 0..) |param, i| {
         const value: TypedOperand = .{
             .operand = ir_builder.nextTemp(),
-            .type = try param.type.clone(alloc),
+            .type = param.type,
         };
 
         try ir_builder.emit(.{ .function_param = .{
@@ -2921,9 +2994,11 @@ fn walkFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, allo
             .index = i,
         } }, alloc);
 
+        const param_type = ir_builder.program.type_store.get(param.type);
         const local = try ir_builder.currentScope().getOrCreateLocal(
             param.name,
-            param.type,
+            param_type,
+            &ir_builder.program.type_store,
             alloc,
         );
         try ir_builder.currentScope().local_values.map.put(local, value);
@@ -2967,7 +3042,6 @@ fn emitResolvedCall(
             null;
         for (arguments.items[work_item_index..]) |arg| arg.deinit(alloc);
         arguments.items.len = work_item_index;
-        // TODO: check tuple has 3 elements?
 
         const gpu_args = try arguments.toOwnedSlice(alloc);
         try ir_builder.emit(.{
@@ -2979,27 +3053,47 @@ fn emitResolvedCall(
                 .sync = function.gpu_sync,
             },
         }, alloc);
-        return .{ .operand = .unknown, .type = .none };
+        return .{
+            .operand = .unknown,
+            .type = try ir_builder.program.type_store.intern(.none, alloc),
+        };
     }
-    var bindings: TypeBindings = .init(alloc);
-    defer bindings.deinit(alloc);
-    const return_type = try bindings.inferReturnType(&ir_builder.program, function, arguments.items, alloc);
+    const return_type = try inferReturnType(&ir_builder.program, function, arguments.items, alloc);
+    defer return_type.deinit(alloc);
+    return emitDirectCall(
+        function.label,
+        if (return_type == .none) null else return_type,
+        arguments,
+        ir_builder,
+        alloc,
+    );
+}
 
-    const maybe_dst: ?TypedOperand = if (function.return_type != .none)
+fn emitDirectCall(
+    label: []const u8,
+    return_type: ?TypeInfo,
+    arguments: *ArrayList(TypedOperand),
+    ir_builder: *IrBuilder,
+    alloc: std.mem.Allocator,
+) !TypedOperand {
+    const maybe_dst: ?TypedOperand = if (return_type) |t|
         .{
             .operand = ir_builder.nextTemp(),
-            .type = return_type,
+            .type = try ir_builder.program.type_store.intern(t, alloc),
         }
     else
         null;
     try ir_builder.emit(.{ .lir = .{ .function_call = .{
-        .callee = .{ .direct = try alloc.dupe(u8, function.label) },
+        .callee = .{ .direct = try alloc.dupe(u8, label) },
         .dst = maybe_dst,
         .args = try arguments.toOwnedSlice(alloc),
     } } }, alloc);
 
     if (maybe_dst) |dst| return try dst.clone(alloc);
-    return .{ .operand = .unknown, .type = .none };
+    return .{
+        .operand = .unknown,
+        .type = try ir_builder.program.type_store.intern(.none, alloc),
+    };
 }
 
 // Return(value=BinOp(left=Name(id='x', ctx=Load()), op=Add(), right=Name(id='y', ctx=Load())))
@@ -3027,10 +3121,10 @@ fn wrapString(array: TypedOperand, ir_builder: *IrBuilder, alloc: std.mem.Alloca
     };
     const string: TypedOperand = .{
         .operand = ir_builder.nextTemp(),
-        .type = .{ .instance = .{
+        .type = try ir_builder.program.type_store.intern(.{ .instance = .{
             .class_id = class.id,
-            .args = try alloc.alloc(TypeInfo, 0),
-        } },
+            .args = try alloc.alloc(TypeId, 0),
+        } }, alloc),
     };
 
     const args = try alloc.alloc(TypedOperand, 1);

@@ -5,17 +5,18 @@ const Function = @import("common").function.Function;
 const Instruction = @import("common").mir.Instruction;
 const Program = @import("common").program.Program;
 const TypedOperand = @import("common").alloc.TypedOperand;
+const TypeStore = @import("common").types.TypeStore;
 
 /// replaces ops with libm def on cpu
 pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
-    try runFunction(&program.main, alloc);
+    try runFunction(&program.main, program.type_store, alloc);
     for (program.functions.items) |*function| {
         if (function.kind != .host) continue;
-        try runFunction(function, alloc);
+        try runFunction(function, program.type_store, alloc);
     }
 }
 
-pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
+pub fn runFunction(function: *Function, type_store: TypeStore, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         var new_instructions: ArrayList(Instruction) = .empty;
         try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
@@ -23,7 +24,10 @@ pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {
                 .instrinsic_call => |ic| {
-                    const t = if (ic.dst) |d| d.type else null;
+                    const t = if (ic.dst) |d|
+                        type_store.get(d.type)
+                    else
+                        null;
                     const uop_symbol = try ic.op.libSymbol(t);
                     if (uop_symbol == null) {
                         return error.NotImpl;
@@ -45,7 +49,8 @@ pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
                             try new_instructions.append(alloc, instruction.*);
                             continue;
                         }
-                        const symbol: []const u8 = switch (bop.dst.type) {
+                        const dst_type = type_store.get(bop.dst.type);
+                        const symbol: []const u8 = switch (dst_type) {
                             .f64 => "pow",
                             .f32 => "powf",
                             else => unreachable,
@@ -66,7 +71,8 @@ pub fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
                             try new_instructions.append(alloc, instruction.*);
                             continue;
                         }
-                        const symbol: []const u8 = switch (uop.dst.type) {
+                        const dst_type = type_store.get(uop.dst.type);
+                        const symbol: []const u8 = switch (dst_type) {
                             .f64 => "exp2",
                             .f32 => "exp2f",
                             else => unreachable,

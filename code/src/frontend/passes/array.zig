@@ -4,21 +4,22 @@ const Operand = @import("common").alloc.Operand;
 const SubscriptStore = @import("common").mir.SubscriptStore;
 const ValueRef = @import("common").ir.ValueRef;
 const TypedOperand = @import("common").alloc.TypedOperand;
+const TypeStore = @import("common").types.TypeStore;
 const Function = @import("common").function.Function;
 const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 
 /// calls malloc and handles layoff buisness logic like size being the first elem
 pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
-    try rewriteFunction(&program.main, alloc);
+    try rewriteFunction(&program.main, &program.type_store, alloc);
     for (program.functions.items) |*function| {
-        try rewriteFunction(function, alloc);
+        try rewriteFunction(function, &program.type_store, alloc);
     }
 }
 
-fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
+fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
-        var new_instructions = std.ArrayList(Instruction).empty;
+        var new_instructions: std.ArrayList(Instruction) = .empty;
         try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
         errdefer new_instructions.deinit(alloc);
 
@@ -26,27 +27,28 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
             switch (instruction.*) {
                 // HACK: do this in a diff pass
                 .size_of => |so| {
-                    const bytes = try so.operand_type.sizeOfType();
+                    const bytes = try so.operand_type.sizeOfType(type_store.*);
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                         .dst = try so.dst.clone(alloc),
                         .src = .{ .constant = .{ .i64 = @intCast(bytes) } },
                     } } });
                 },
                 .array_alloc => |aa| {
-                    const elem_type = aa.dst.type.getElementType();
+                    const dst_type = type_store.get(aa.dst.type);
+                    const elem_type = dst_type.getElementType(type_store.*);
                     const elem_size: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = .i64,
+                        .type = try type_store.intern(.i64, alloc),
                     };
                     try new_instructions.append(alloc, .{ .lir = .{
                         .move = .{
                             .dst = elem_size,
-                            .src = .{ .constant = .{ .i64 = @intCast(try elem_type.sizeOfType()) } },
+                            .src = .{ .constant = .{ .i64 = @intCast(try elem_type.sizeOfType(type_store.*)) } },
                         },
                     } });
                     const array_size: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = .i64,
+                        .type = try type_store.intern(.i64, alloc),
                     };
                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                         .dst = array_size,
@@ -56,11 +58,11 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                     } } });
                     const byte_count: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = .i64,
+                        .type = try type_store.intern(.i64, alloc),
                     };
                     const eight: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = .i64,
+                        .type = try type_store.intern(.i64, alloc),
                     };
                     try new_instructions.append(alloc, .{ .lir = .{
                         .move = .{
@@ -83,13 +85,15 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                         byte_count_ref,
                         array_length_ref,
                         &new_instructions,
+                        type_store,
                         alloc,
                     );
                     instruction.deinit(alloc);
                 },
                 .array_literal => |ll| {
-                    const elem_type = ll.dst.type.getElementType();
-                    const byte_count = 8 + ll.elements.len * try elem_type.sizeOfType();
+                    const dst_type = type_store.get(ll.dst.type);
+                    const elem_type = dst_type.getElementType(type_store.*);
+                    const byte_count = 8 + ll.elements.len * try elem_type.sizeOfType(type_store.*);
                     const byte_count_ref: ValueRef = .{ .constant = .{ .i64 = @intCast(byte_count) } };
                     const array_length_ref: ValueRef = .{ .constant = .{ .i64 = @intCast(ll.elements.len) } };
                     try lowerArrayAlloc(
@@ -98,6 +102,7 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                         byte_count_ref,
                         array_length_ref,
                         &new_instructions,
+                        type_store,
                         alloc,
                     );
                     // store elements
@@ -109,7 +114,7 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                             .top => |top| blk: {
                                 const src: TypedOperand = .{
                                     .operand = function.nextTemp(),
-                                    .type = try top.type.clone(alloc),
+                                    .type = top.type,
                                 };
                                 try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                     .dst = src,
@@ -120,7 +125,7 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                         };
                         const index: TypedOperand = .{
                             .operand = function.nextTemp(),
-                            .type = .i64,
+                            .type = try type_store.intern(.i64, alloc),
                         };
                         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                             .dst = index,
@@ -130,29 +135,37 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                             .target = ll.dst,
                             .index = index,
                             .src = src,
-                        }, &new_instructions, alloc);
+                        }, &new_instructions, type_store, alloc);
                     }
                     instruction.deinit(alloc);
                 },
                 .subscript_store => |ss| {
-                    if (ss.target.type != .array and ss.target.type != .lds_ptr) {
+                    const target_type = type_store.get(ss.target.type);
+                    if (target_type != .array and target_type != .lds_ptr) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
-                    try rewriteAllocStore(function, ss, &new_instructions, alloc);
+                    try rewriteAllocStore(function, ss, &new_instructions, type_store, alloc);
                     instruction.deinit(alloc);
                 },
                 .subscript => |s| {
-                    if (s.src.type != .array and s.src.type != .lds_ptr) {
+                    const src_type = type_store.get(s.src.type);
+                    if (src_type != .array and src_type != .lds_ptr) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
 
                     // dst <- array[index]
-                    const scaled: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
-                    const offset: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
-                    const elem_type = s.src.type.getElementType();
-                    const elem_size = try elem_type.sizeOfType();
+                    const scaled: TypedOperand = .{
+                        .operand = function.nextTemp(),
+                        .type = try type_store.intern(.i64, alloc),
+                    };
+                    const offset: TypedOperand = .{
+                        .operand = function.nextTemp(),
+                        .type = try type_store.intern(.i64, alloc),
+                    };
+                    const elem_type = src_type.getElementType(type_store.*);
+                    const elem_size = try elem_type.sizeOfType(type_store.*);
                     // scaled = index
                     if (elem_size == 1) {
                         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
@@ -162,7 +175,10 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                     }
                     // scaled = index * element_size
                     else {
-                        const element_size: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+                        const element_size: TypedOperand = .{
+                            .operand = function.nextTemp(),
+                            .type = try type_store.intern(.i64, alloc),
+                        };
                         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                             .dst = element_size,
                             .src = .{ .constant = .{ .i64 = @intCast(elem_size) } },
@@ -175,10 +191,13 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                         } } });
                     }
                     // `offset = scaled + 8` or 0 for shared memory
-                    const header: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+                    const header: TypedOperand = .{
+                        .operand = function.nextTemp(),
+                        .type = try type_store.intern(.i64, alloc),
+                    };
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                         .dst = header,
-                        .src = .{ .constant = .{ .i64 = if (s.src.type == .array) 8 else 0 } },
+                        .src = .{ .constant = .{ .i64 = if (src_type == .array) 8 else 0 } },
                     } } });
                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                         .dst = offset,
@@ -196,7 +215,8 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                     instruction.deinit(alloc);
                 },
                 .len => |l| {
-                    if (l.src.type != .array) {
+                    const src_type = type_store.get(l.src.type);
+                    if (src_type != .array) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
@@ -222,15 +242,22 @@ fn lowerArrayAlloc(
     byte_count: ValueRef,
     array_length: ValueRef,
     new_instructions: *std.ArrayList(Instruction),
+    type_store: *TypeStore,
     alloc: std.mem.Allocator,
 ) !void {
     const size_temp = function.nextTemp();
     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-        .dst = .{ .operand = size_temp, .type = .i64 },
+        .dst = .{
+            .operand = size_temp,
+            .type = try type_store.intern(.i64, alloc),
+        },
         .src = byte_count,
     } } });
     const args = try alloc.dupe(TypedOperand, &.{
-        .{ .operand = size_temp, .type = .i64 },
+        .{
+            .operand = size_temp,
+            .type = try type_store.intern(.i64, alloc),
+        },
     });
     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
         .dst = try dst.clone(alloc),
@@ -243,14 +270,20 @@ fn lowerArrayAlloc(
     {
         const src = function.nextTemp();
         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-            .dst = .{ .operand = src, .type = .i64 },
+            .dst = .{
+                .operand = src,
+                .type = try type_store.intern(.i64, alloc),
+            },
             .src = array_length,
         } } });
         try new_instructions.append(alloc, .{
             .lir = .{ .store_offset = .{
                 .dst = try dst.clone(alloc),
                 .offset = .{ .constant = .{ .i64 = 0 } },
-                .src = .{ .operand = src, .type = .i64 },
+                .src = .{
+                    .operand = src,
+                    .type = try type_store.intern(.i64, alloc),
+                },
             } },
         });
     }
@@ -260,12 +293,20 @@ fn rewriteAllocStore(
     function: *Function,
     ss: SubscriptStore,
     new_instructions: *std.ArrayList(Instruction),
+    type_store: *TypeStore,
     alloc: std.mem.Allocator,
 ) !void {
-    const scaled: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
-    const offset: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
-    const elem_type = ss.target.type.getElementType();
-    const elem_size = try elem_type.sizeOfType();
+    const scaled: TypedOperand = .{
+        .operand = function.nextTemp(),
+        .type = try type_store.intern(.i64, alloc),
+    };
+    const offset: TypedOperand = .{
+        .operand = function.nextTemp(),
+        .type = try type_store.intern(.i64, alloc),
+    };
+    const target_type = type_store.get(ss.target.type);
+    const elem_type = target_type.getElementType(type_store.*);
+    const elem_size = try elem_type.sizeOfType(type_store.*);
     // scaled = index
     if (elem_size == 1) {
         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
@@ -275,7 +316,10 @@ fn rewriteAllocStore(
     }
     // scaled = index * element_size
     else {
-        const element_size: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+        const element_size: TypedOperand = .{
+            .operand = function.nextTemp(),
+            .type = try type_store.intern(.i64, alloc),
+        };
         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
             .dst = element_size,
             .src = .{ .constant = .{ .i64 = @intCast(elem_size) } },
@@ -288,10 +332,15 @@ fn rewriteAllocStore(
         } } });
     }
     // `offset = scaled + 8` or 0 for shared memory
-    const header: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+    const header: TypedOperand = .{
+        .operand = function.nextTemp(),
+        .type = try type_store.intern(.i64, alloc),
+    };
     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
         .dst = header,
-        .src = .{ .constant = .{ .i64 = if (ss.target.type == .array) 8 else 0 } },
+        .src = .{ .constant = .{
+            .i64 = if (target_type == .array) 8 else 0,
+        } },
     } } });
     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
         .dst = offset,
@@ -300,20 +349,24 @@ fn rewriteAllocStore(
         .rhs = header,
     } } });
 
+    const elem_id = try type_store.intern(elem_type, alloc);
     const src: TypedOperand = switch (ss.src) {
         .top => |top| .{
             .operand = top.operand,
-            .type = try elem_type.clone(alloc),
+            .type = elem_id,
         },
         .constant => |c| blk: {
             const tmp = function.nextTemp();
             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                .dst = .{ .operand = tmp, .type = c.toType() },
+                .dst = .{
+                    .operand = tmp,
+                    .type = try type_store.intern(c.toType(), alloc),
+                },
                 .src = .{ .constant = c },
             } } });
             break :blk .{
                 .operand = tmp,
-                .type = try elem_type.clone(alloc),
+                .type = elem_id,
             };
         },
     };

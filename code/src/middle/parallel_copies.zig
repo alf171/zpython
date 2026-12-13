@@ -9,17 +9,18 @@ const FrontEndProgram = common.program.Program;
 const Function = common.function.Function;
 const Param = common.function.Param;
 const TypeParam = common.function.TypeParam;
+const TypeStore = common.types.TypeStore;
 const Instruction = common.mir.Instruction;
 const Operand = common.alloc.Operand;
 
 pub fn lower(program: *FrontEndProgram, alloc: std.mem.Allocator) !void {
-    try lowerFunction(&program.main, alloc);
+    try lowerFunction(&program.main, &program.type_store, alloc);
     for (program.functions.items) |*function| {
-        try lowerFunction(function, alloc);
+        try lowerFunction(function, &program.type_store, alloc);
     }
 }
 
-fn lowerFunction(function: *Function, alloc: std.mem.Allocator) !void {
+fn lowerFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         // used operand <- temp
         var used = HashMap(Operand, ?Operand).init(alloc);
@@ -49,7 +50,10 @@ fn lowerFunction(function: *Function, alloc: std.mem.Allocator) !void {
                                 .function_id = function.id,
                             } };
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                .dst = .{ .operand = temp, .type = .any },
+                                .dst = .{
+                                    .operand = temp,
+                                    .type = try type_store.intern(.any, alloc),
+                                },
                                 .src = .{ .top = try copy.dst.clone(alloc) },
                             } } });
                             try used.put(copy.dst.operand, temp);
@@ -58,19 +62,19 @@ fn lowerFunction(function: *Function, alloc: std.mem.Allocator) !void {
                             const src = if (used.get(copy.src)) |entry| entry orelse copy.src else copy.src;
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                 .dst = try copy.dst.clone(alloc),
-                                .src = .{ .top = .{ .operand = src, .type = try copy.dst.type.clone(alloc) } },
+                                .src = .{ .top = .{ .operand = src, .type = copy.dst.type } },
                             } } });
                         } else if (used.get(copy.src)) |entry| {
                             const temp = entry orelse copy.src;
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                 .dst = try copy.dst.clone(alloc),
-                                .src = .{ .top = .{ .operand = temp, .type = try copy.dst.type.clone(alloc) } },
+                                .src = .{ .top = .{ .operand = temp, .type = copy.dst.type } },
                             } } });
                         } else {
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                 .dst = try copy.dst.clone(alloc),
                                 .src = .{
-                                    .top = .{ .operand = copy.src, .type = try copy.dst.type.clone(alloc) },
+                                    .top = .{ .operand = copy.src, .type = copy.dst.type },
                                 },
                             } } });
                         }

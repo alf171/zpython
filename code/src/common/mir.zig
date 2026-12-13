@@ -16,6 +16,7 @@ const ValueRef = @import("ir.zig").ValueRef;
 const TypedOperand = @import("alloc.zig").TypedOperand;
 const TypeInfo = @import("types.zig").TypeInfo;
 const TypeBindings = @import("types.zig").TypeBindings;
+const TypeStore = @import("types.zig").TypeStore;
 const LirInstruction = @import("lir.zig").Instruction;
 
 pub const PhiInput = struct {
@@ -891,15 +892,17 @@ pub const Instruction = union(enum) {
         instruction: *@This(),
         new_function_id: usize,
         bindings: *TypeBindings,
+        type_store: *TypeStore,
         alloc: std.mem.Allocator,
     ) !void {
         if (instruction.getDefinePtrs()) |define| {
             switch (define) {
                 .top => |top| {
                     top.operand = top.operand.withFunctionId(new_function_id);
-                    const concrete_type = try top.type.substitute(bindings, alloc);
-                    top.type.deinit(alloc);
-                    top.type = concrete_type;
+                    const top_type = type_store.get(top.type);
+                    const concrete_type = try top_type.substitute(bindings, type_store, alloc);
+                    defer concrete_type.deinit(alloc);
+                    top.type = try type_store.intern(concrete_type, alloc);
                 },
                 .local => {},
             }
@@ -911,9 +914,10 @@ pub const Instruction = union(enum) {
             switch (use) {
                 .top => |top| {
                     top.operand = top.operand.withFunctionId(new_function_id);
-                    const concrete_type = try top.type.substitute(bindings, alloc);
-                    top.type.deinit(alloc);
-                    top.type = concrete_type;
+                    const top_type = type_store.get(top.type);
+                    const concrete_type = try top_type.substitute(bindings, type_store, alloc);
+                    defer concrete_type.deinit(alloc);
+                    top.type = try type_store.intern(concrete_type, alloc);
                 },
                 .local => {},
             }
@@ -921,15 +925,16 @@ pub const Instruction = union(enum) {
 
         switch (instruction.*) {
             .size_of => |*so| {
-                const concrete = try so.operand_type.substitute(bindings, alloc);
+                const concrete = try so.operand_type.substitute(bindings, type_store, alloc);
                 so.operand_type.deinit(alloc);
                 so.operand_type = concrete;
             },
             .lir => |*lir| switch (lir.*) {
                 .move => |*move| switch (move.src) {
                     .constant => |constant| {
+                        const dst_type = type_store.get(move.dst.type);
                         move.src = .{
-                            .constant = try constant.coherce(move.dst.type, alloc),
+                            .constant = try constant.coherce(dst_type, type_store.*, alloc),
                         };
                     },
                     else => {},

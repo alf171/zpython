@@ -12,7 +12,7 @@ pub fn insertReturn(program: *Program, alloc: std.mem.Allocator) !void {
         }
         const status: TypedOperand = .{
             .operand = program.main.nextTemp(),
-            .type = .i32,
+            .type = try program.type_store.intern(.i32, alloc),
         };
         try block.instructions.append(alloc, .{ .lir = .{ .move = .{
             .dst = status,

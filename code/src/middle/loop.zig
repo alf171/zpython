@@ -15,6 +15,7 @@ const FunctionType = @import("common").function.FunctionType;
 const RegisterClasses = @import("common").register.RegisterClasses;
 const RegisterFile = @import("common").register.RegisterFile;
 const TimerMetrics = @import("common").timer.TimerMetrics;
+const TypeStore = @import("common").types.TypeStore;
 const Writer = std.Io.Writer;
 
 pub const RunResult = struct {
@@ -30,6 +31,7 @@ pub fn run(
     function: *Function,
     alloc_program: *AllocProgram,
     register_file: RegisterFile,
+    type_store: TypeStore,
     should_coalesce: bool,
     timer: *TimerMetrics,
     io: std.Io,
@@ -83,7 +85,7 @@ pub fn run(
                 timer.begin(.middle_reg_class, io);
                 var reg_classes: RegisterClasses = .init(alloc);
                 defer reg_classes.deinit();
-                try reg_class.classifyFunction(function.*, &reg_classes);
+                try reg_class.classifyFunction(function.*, &reg_classes, type_store);
                 timer.finish(.middle_reg_class, io);
                 // rebuild alloc according to our spill
                 timer.begin(.middle_reg_alloc_build, io);

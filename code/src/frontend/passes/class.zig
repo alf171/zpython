@@ -73,12 +73,13 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                 // :becomes:
                 // call __getitem__(self, attr)
                 .subscript => |s| {
-                    if (s.src.type != .instance) {
+                    const t = program.type_store.get(s.src.type);
+                    if (t != .instance) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
 
-                    const class = &program.classes.items[s.src.type.instance.class_id];
+                    const class = &program.classes.items[t.instance.class_id];
 
                     const method = class.kind.record.findMethod("__getitem__") orelse {
                         return error.CantFindBuiltin;
@@ -105,12 +106,13 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                     instruction.deinit(alloc);
                 },
                 .subscript_store => |ss| {
-                    if (ss.target.type != .instance) {
+                    const t = program.type_store.get(ss.target.type);
+                    if (t != .instance) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
 
-                    const class = &program.classes.items[ss.target.type.instance.class_id];
+                    const class = &program.classes.items[t.instance.class_id];
 
                     const method = class.kind.record.findMethod("__setitem__") orelse {
                         return error.CantFindBuiltin;
@@ -129,7 +131,7 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                         .constant => |c| blk: {
                             const tmp: TypedOperand = .{
                                 .operand = function.nextTemp(),
-                                .type = c.toType(),
+                                .type = try program.type_store.intern(c.toType(), alloc),
                             };
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                 .dst = tmp,
@@ -149,12 +151,13 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                     instruction.deinit(alloc);
                 },
                 .len => |l| {
-                    if (l.src.type != .instance) {
+                    const t = program.type_store.get(l.src.type);
+                    if (t != .instance) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
 
-                    const class = &program.classes.items[l.src.type.instance.class_id];
+                    const class = &program.classes.items[t.instance.class_id];
 
                     const method = class.kind.record.findMethod("__len__") orelse {
                         return error.CantFindBuiltin;
@@ -179,7 +182,9 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                 },
                 .lir => |lir| switch (lir) {
                     .binop => |bop| {
-                        if (bop.lhs.type != .instance and bop.rhs.type != .instance) {
+                        const lhs_type = program.type_store.get(bop.lhs.type);
+                        const rhs_type = program.type_store.get(bop.rhs.type);
+                        if (lhs_type != .instance and rhs_type != .instance) {
                             try new_instructions.append(alloc, instruction.*);
                             continue;
                         }
@@ -198,8 +203,8 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                                     .lhs => bop.rhs,
                                     .rhs => bop.lhs,
                                 };
-                                const instance = switch (receiver.type) {
-                                    .instance => |id| id,
+                                const instance = switch (program.type_store.get(receiver.type)) {
+                                    .instance => |inst| inst,
                                     else => continue,
                                 };
                                 const class = &program.classes.items[instance.class_id];
@@ -212,9 +217,9 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                                 };
                                 var arguments: ArrayList(TypedOperand) = .empty;
                                 errdefer {
-                                    for (arguments.items) |*arg| {
-                                        arg.type.deinit(alloc);
-                                    }
+                                    //     for (arguments.items) |*arg| {
+                                    //         arg.type.deinit(alloc);
+                                    //     }
                                     arguments.deinit(alloc);
                                 }
 
@@ -236,7 +241,7 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                         const call_dst: TypedOperand = if (negate)
                             .{
                                 .operand = function.nextTemp(),
-                                .type = .bool,
+                                .type = try program.type_store.intern(.bool, alloc),
                             }
                         else
                             try bop.dst.clone(alloc);
@@ -263,7 +268,8 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                         instruction.deinit(alloc);
                     },
                     .unaryop => |uop| {
-                        if (uop.src.type != .instance) {
+                        const t = program.type_store.get(uop.src.type);
+                        if (t != .instance) {
                             try new_instructions.append(alloc, instruction.*);
                             continue;
                         }
@@ -273,7 +279,7 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                             try new_instructions.append(alloc, instruction.*);
                             continue;
                         }
-                        const class = &program.classes.items[uop.src.type.instance.class_id];
+                        const class = &program.classes.items[t.instance.class_id];
                         const method = class.kind.record.findMethod(builtin.?) orelse {
                             return error.MissingUnaryOp;
                         };
@@ -312,18 +318,25 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                 // :becomes:
                 // dst <- malloc(dst.size)
                 .class_alloc => |ca| {
-                    std.debug.assert(ca.dst.type == .instance);
-                    const instance = ca.dst.type.instance;
+                    const dst_type = program.type_store.get(ca.dst.type);
+                    std.debug.assert(dst_type == .instance);
+                    const instance = dst_type.instance;
                     const class = &program.classes.items[instance.class_id];
                     // malloc
                     const size_temp = function.nextTemp();
                     const size = try class.kind.record.resolveOffset(instance, class.kind.record.fields.items.len, program, alloc);
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                        .dst = .{ .operand = size_temp, .type = .i64 },
+                        .dst = .{
+                            .operand = size_temp,
+                            .type = try program.type_store.intern(.i64, alloc),
+                        },
                         .src = .{ .constant = .{ .i64 = @intCast(size) } },
                     } } });
                     const args = try alloc.dupe(TypedOperand, &.{
-                        .{ .operand = size_temp, .type = .i64 },
+                        .{
+                            .operand = size_temp,
+                            .type = try program.type_store.intern(.i64, alloc),
+                        },
                     });
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                         .dst = try ca.dst.clone(alloc),
@@ -338,8 +351,9 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                 // :becomes:
                 // store_at_addr(self + attr_offset, attr)
                 .field_store => |fs| {
-                    std.debug.assert(fs.instance.type == .instance);
-                    const instance = fs.instance.type.instance;
+                    const instance_type = program.type_store.get(fs.instance.type);
+                    std.debug.assert(instance_type == .instance);
+                    const instance = instance_type.instance;
                     const class = &program.classes.items[instance.class_id];
                     const offset = try class.kind.record.resolveOffset(instance, fs.field_index, program, alloc);
                     try new_instructions.append(alloc, .{ .lir = .{
@@ -353,8 +367,9 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                 },
                 // self.field
                 .field_load => |fl| {
-                    std.debug.assert(fl.instance.type == .instance);
-                    const instance = fl.instance.type.instance;
+                    const instance_type = program.type_store.get(fl.instance.type);
+                    std.debug.assert(instance_type == .instance);
+                    const instance = instance_type.instance;
                     const class = &program.classes.items[instance.class_id];
                     const offset = try class.kind.record.resolveOffset(instance, fl.field_index, program, alloc);
                     try new_instructions.append(alloc, .{ .lir = .{
@@ -369,11 +384,16 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                     instruction.deinit(alloc);
                 },
                 .instrinsic_call => |ic| {
-                    if (ic.op != .atoi or ic.args[0].type != .instance) {
+                    if (ic.op != .atoi) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
-                    const instance = ic.args[0].type.instance;
+                    const arg_type = program.type_store.get(ic.args[0].type);
+                    if (arg_type != .instance) {
+                        try new_instructions.append(alloc, instruction.*);
+                        continue;
+                    }
+                    const instance = arg_type.instance;
                     const class = &program.classes.items[instance.class_id];
                     const method = class.kind.record.findMethod("__atoi__") orelse {
                         return error.CantFindBuiltin;

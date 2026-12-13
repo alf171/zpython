@@ -10,6 +10,7 @@ const Function = common.function.LirFunction;
 const ValueRef = common.ir.ValueRef;
 const Abi = @import("../cpu_abi.zig").CpuAbi;
 const RegisterType = @import("common").ir.RegisterType;
+const TypeStore = @import("common").types.TypeStore;
 
 pub fn emit(program: *const LirProgram, abi: Abi, alloc: std.mem.Allocator) ![]u8 {
     var out: ArrayList(u8) = .empty;
@@ -17,7 +18,7 @@ pub fn emit(program: *const LirProgram, abi: Abi, alloc: std.mem.Allocator) ![]u
 
     try createProgramHeader(&out, alloc);
     for (program.functions) |function| {
-        try emitFunction(&out, &function, abi, alloc);
+        try emitFunction(&out, &function, abi, program.type_store, alloc);
     }
     try createFooter(&out, alloc);
 
@@ -28,6 +29,7 @@ fn emitFunction(
     out: *ArrayList(u8),
     function: *const Function,
     abi: Abi,
+    type_store: TypeStore,
     alloc: std.mem.Allocator,
 ) !void {
     // emit comment used by metrics for function origin metrics
@@ -66,9 +68,11 @@ fn emitFunction(
                             else => return error.NotImpl,
                         },
                         .top => |top| {
-                            std.debug.assert(top.type == .i64);
+                            const top_type = type_store.get(top.type);
+                            std.debug.assert(top_type == .i64);
                             const offset = try abi.regFor(top.operand);
-                            switch (so.src.type) {
+                            const src_type = type_store.get(so.src.type);
+                            switch (src_type) {
                                 .i64, .array => {
                                     try out.print(alloc, "\tstr {s}, [{s}, {s}]\n", .{ src, dst, offset });
                                 },
@@ -108,7 +112,8 @@ fn emitFunction(
                         },
                         .top => |top| {
                             const offset = try abi.regFor(top.operand);
-                            switch (lo.dst.type) {
+                            const dst_type = type_store.get(lo.dst.type);
+                            switch (dst_type) {
                                 .i32 => {
                                     try out.print(alloc, "\tldrsw {s}, [{s}, {s}]\n", .{ dst, src, offset });
                                 },
@@ -171,7 +176,8 @@ fn emitFunction(
                                         .temp => {
                                             const src = try abi.regFor(src_top.operand);
                                             if (std.mem.eql(u8, dst, src)) continue;
-                                            switch (m.dst.type) {
+                                            const dst_type = type_store.get(m.dst.type);
+                                            switch (dst_type) {
                                                 .f64 => try out.print(alloc, "\tfmov {s}, {s}\n", .{ dst, src }),
                                                 else => try out.print(alloc, "\tmov {s}, {s}\n", .{ dst, src }),
                                             }
@@ -256,29 +262,30 @@ fn emitFunction(
 
                     switch (binop.op) {
                         .bop => |bop| {
+                            const dst_type = type_store.get(binop.dst.type);
                             switch (bop) {
                                 .add => {
-                                    switch (binop.dst.type) {
+                                    switch (dst_type) {
                                         .f64, .f32 => try out.print(alloc, "\tfadd ", .{}),
                                         else => try out.print(alloc, "\tadd ", .{}),
                                     }
                                     try out.print(alloc, "{s}, {s}, {s}\n", .{ dst, lhs, rhs });
                                 },
                                 .sub => {
-                                    switch (binop.dst.type) {
+                                    switch (dst_type) {
                                         .f64, .f32 => try out.print(alloc, "\tfsub ", .{}),
                                         else => try out.print(alloc, "\tsub ", .{}),
                                     }
                                     try out.print(alloc, "{s}, {s}, {s}\n", .{ dst, lhs, rhs });
                                 },
                                 .mul => {
-                                    switch (binop.dst.type) {
+                                    switch (dst_type) {
                                         .f64, .f32 => try out.print(alloc, "\tfmul {s}, {s}, {s}\n", .{ dst, lhs, rhs }),
                                         else => try out.print(alloc, "\tmul {s}, {s}, {s}\n", .{ dst, lhs, rhs }),
                                     }
                                 },
                                 .div => {
-                                    switch (binop.dst.type) {
+                                    switch (dst_type) {
                                         .f64, .f32 => try out.print(alloc, "\tfdiv {s}, {s}, {s}\n", .{ dst, lhs, rhs }),
                                         else => try out.print(alloc, "\tsdiv {s}, {s}, {s}\n", .{ dst, lhs, rhs }),
                                     }
@@ -301,7 +308,8 @@ fn emitFunction(
                             }
                         },
                         .cmp => |cmp| {
-                            switch (binop.lhs.type) {
+                            const lhs_type = type_store.get(binop.lhs.type);
+                            switch (lhs_type) {
                                 .f64, .f32 => {
                                     try out.print(alloc, "\tfcmp {s}, {s}\n", .{ lhs, rhs });
                                     try out.print(alloc, "\tcset {s}, {s}\n", .{ dst, cmp.condForCmp() });
@@ -335,8 +343,9 @@ fn emitFunction(
                     try out.print(alloc, "\tcsel {s}, {s}, {s}, ne\n", .{ dst, if_reg, else_reg });
                 },
                 .unaryop => |u| {
+                    const dst_type = type_store.get(u.dst.type);
                     switch (u.op) {
-                        .neg => switch (u.dst.type) {
+                        .neg => switch (dst_type) {
                             .f64, .f32 => {
                                 const dst = try abi.regFor(u.dst.operand);
                                 const src = try abi.regFor(u.src.operand);
@@ -354,9 +363,11 @@ fn emitFunction(
                 .cast => |c| {
                     const dst = try abi.regFor(c.dst.operand);
                     const src = try abi.regFor(c.src.operand);
+                    const dst_type = type_store.get(c.dst.type);
+                    const src_type = type_store.get(c.src.type);
                     // type a -> type b
-                    switch (c.src.type) {
-                        .i64 => switch (c.dst.type) {
+                    switch (src_type) {
+                        .i64 => switch (dst_type) {
                             .f64 => try out.print(alloc, "\tscvtf {s}, {s}\n", .{ dst, src }),
                             .f32 => {
                                 std.debug.assert(dst[0] == 'd');
@@ -365,23 +376,23 @@ fn emitFunction(
                             },
                             else => {
                                 std.debug.print("unsupported cast: {s} -> {s}\n", .{
-                                    @tagName(c.src.type),
-                                    @tagName(c.dst.type),
+                                    @tagName(src_type),
+                                    @tagName(dst_type),
                                 });
                                 return error.UnsupportedCast;
                             },
                         },
-                        .i32 => switch (c.dst.type) {
+                        .i32 => switch (dst_type) {
                             .i64 => try out.print(alloc, "\tsxtw {s}, {s}\n", .{ dst, src }),
                             else => {
                                 std.debug.print("unsupported cast: {s} -> {s}\n", .{
-                                    @tagName(c.src.type),
-                                    @tagName(c.dst.type),
+                                    @tagName(src_type),
+                                    @tagName(dst_type),
                                 });
                                 return error.UnsupportedCast;
                             },
                         },
-                        .f64 => switch (c.dst.type) {
+                        .f64 => switch (dst_type) {
                             .i64 => try out.print(alloc, "\tfcvtzs {s}, {s}\n", .{ dst, src }),
                             .f32 => {
                                 std.debug.assert(dst[0] == 'd');
@@ -390,13 +401,13 @@ fn emitFunction(
                             },
                             else => {
                                 std.debug.print("unsupported cast: {s} -> {s}\n", .{
-                                    @tagName(c.src.type),
-                                    @tagName(c.dst.type),
+                                    @tagName(src_type),
+                                    @tagName(dst_type),
                                 });
                                 return error.UnsupportedCast;
                             },
                         },
-                        .f32 => switch (c.dst.type) {
+                        .f32 => switch (dst_type) {
                             .f64 => {
                                 std.debug.assert(dst[0] == 'd');
                                 std.debug.assert(src[0] == 'd');
@@ -404,16 +415,16 @@ fn emitFunction(
                             },
                             else => {
                                 std.debug.print("unsupported cast: {s} -> {s}\n", .{
-                                    @tagName(c.src.type),
-                                    @tagName(c.dst.type),
+                                    @tagName(src_type),
+                                    @tagName(dst_type),
                                 });
                                 return error.UnsupportedCast;
                             },
                         },
                         else => {
                             std.debug.print("unsupported cast: {s} -> {s}\n", .{
-                                @tagName(c.src.type),
-                                @tagName(c.dst.type),
+                                @tagName(src_type),
+                                @tagName(dst_type),
                             });
                             return error.UnsupportedCast;
                         },

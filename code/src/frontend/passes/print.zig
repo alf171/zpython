@@ -17,7 +17,7 @@ pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
 }
 
 /// rewrite function distructively
-fn rewriteFunction(program: *const Program, function: *Function, alloc: std.mem.Allocator) !void {
+fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         var new_instructions: ArrayList(Instruction) = .empty;
         try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
@@ -34,17 +34,18 @@ fn rewriteFunction(program: *const Program, function: *Function, alloc: std.mem.
                         for (args) |arg| arg.deinit(alloc);
                         alloc.free(args);
                     }
-                    args[0] = switch (p.src.type) {
+                    const src_type = program.type_store.get(p.src.type);
+                    args[0] = switch (src_type) {
                         // i32 and f32 require a cast to their 64 bit versions
                         .f32 => blk: {
                             const dst: TypedOperand = .{
                                 .operand = function.nextTemp(),
-                                .type = .f64,
+                                .type = try program.type_store.intern(.f64, alloc),
                             };
                             try new_instructions.append(alloc, .{ .lir = .{ .cast = .{
                                 .dst = .{
                                     .operand = dst.operand,
-                                    .type = .f64,
+                                    .type = try program.type_store.intern(.f64, alloc),
                                 },
                                 .src = try p.src.clone(alloc),
                             } } });
@@ -53,12 +54,12 @@ fn rewriteFunction(program: *const Program, function: *Function, alloc: std.mem.
                         .i32 => blk: {
                             const dst: TypedOperand = .{
                                 .operand = function.nextTemp(),
-                                .type = .i64,
+                                .type = try program.type_store.intern(.f64, alloc),
                             };
                             try new_instructions.append(alloc, .{ .lir = .{ .cast = .{
                                 .dst = .{
                                     .operand = dst.operand,
-                                    .type = .i64,
+                                    .type = try program.type_store.intern(.f64, alloc),
                                 },
                                 .src = try p.src.clone(alloc),
                             } } });
@@ -69,7 +70,7 @@ fn rewriteFunction(program: *const Program, function: *Function, alloc: std.mem.
                     if (p.end) |end| {
                         args[1] = try end.clone(alloc);
                     }
-                    switch (p.src.type) {
+                    switch (src_type) {
                         .instance => |i| {
                             const class = &program.classes.items[i.class_id].kind.record;
                             const method = class.findMethod("__print__") orelse {
@@ -85,7 +86,8 @@ fn rewriteFunction(program: *const Program, function: *Function, alloc: std.mem.
                         // FIXME: ADD A TYPE PASS TO REMOVE UNIONs
                         .@"union" => |u| {
                             var instance: ?TypeInfo = null;
-                            for (u.members) |member| {
+                            for (u.members) |member_id| {
+                                const member = program.type_store.get(member_id);
                                 if (member == .instance) {
                                     instance = member;
                                 }
@@ -105,13 +107,14 @@ fn rewriteFunction(program: *const Program, function: *Function, alloc: std.mem.
                             } } });
                         },
                         .array => |l| {
-                            if (l.element.* == .char) {
+                            const element = program.type_store.get(l);
+                            if (element == .char) {
                                 try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                                     .dst = null,
                                     .callee = .{ .direct = try alloc.dupe(u8, "_print__print_string") },
                                     .args = args,
                                 } } });
-                            } else if (l.element.* == .i64 or l.element.* == .i32) {
+                            } else if (element == .i64 or element == .i32) {
                                 try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                                     .dst = null,
                                     .callee = .{ .direct = try alloc.dupe(u8, "_print__print_int_array") },

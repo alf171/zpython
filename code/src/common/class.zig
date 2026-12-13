@@ -3,6 +3,8 @@ const ArrayList = std.ArrayList;
 const TypeParam = @import("function.zig").TypeParam;
 const TypeInfo = @import("types.zig").TypeInfo;
 const TypeBindings = @import("types.zig").TypeBindings;
+const TypeStore = @import("types.zig").TypeStore;
+const TypeId = @import("types.zig").TypeId;
 const ClassInstance = @import("types.zig").ClassInstance;
 const Program = @import("program.zig").Program;
 // classes hold methods and fields
@@ -10,7 +12,7 @@ pub const ClassId = u32;
 
 pub const Field = struct {
     name: []const u8,
-    type: TypeInfo,
+    type: TypeId,
 };
 
 pub const Method = struct {
@@ -87,7 +89,6 @@ pub const RecordInfo = struct {
         alloc.free(self.type_params);
         for (self.fields.items) |*field| {
             alloc.free(field.name);
-            field.type.deinit(alloc);
         }
         self.fields.deinit(alloc);
         for (self.methods.items) |*method| {
@@ -129,6 +130,7 @@ pub const RecordInfo = struct {
         self: *const @This(),
         template_id: ClassId,
         bindings: *TypeBindings,
+        type_store: *TypeStore,
         alloc: std.mem.Allocator,
     ) !@This() {
         var res = init(
@@ -139,11 +141,12 @@ pub const RecordInfo = struct {
 
         res.template_id = template_id;
         for (self.fields.items) |field| {
-            const field_type = try field.type.substitute(bindings, alloc);
-            errdefer field_type.deinit(alloc);
+            const field_type = type_store.get(field.type);
+            const t = try field_type.substitute(bindings, type_store, alloc);
+            defer t.deinit(alloc);
             try res.fields.append(alloc, .{
                 .name = try alloc.dupe(u8, field.name),
-                .type = field_type,
+                .type = try type_store.intern(t, alloc),
             });
         }
         for (self.methods.items) |method| {
@@ -156,10 +159,12 @@ pub const RecordInfo = struct {
         self: *const @This(),
         field: *const Field,
         instance: ClassInstance,
+        type_store: *TypeStore,
         alloc: std.mem.Allocator,
     ) !TypeInfo {
-        if (self.type_params.len == 0 or !field.type.containsGenericVariable(null)) {
-            return try field.type.clone(alloc);
+        const field_type = type_store.get(field.type);
+        if (self.type_params.len == 0 or !field_type.containsGenericVariable(null, type_store.*)) {
+            return try field_type.clone(alloc);
         }
 
         const args = instance.args orelse return error.ErasedTypeAccess;
@@ -169,20 +174,19 @@ pub const RecordInfo = struct {
 
         var bindings: TypeBindings = .init(alloc);
         defer bindings.deinit(alloc);
-        for (self.type_params, args) |type_param, arg| {
-            const owned_arg = try arg.clone(alloc);
-            errdefer owned_arg.deinit(alloc);
-            try bindings.put(type_param.id, owned_arg);
+        for (self.type_params, args) |type_param, arg_id| {
+            const arg = type_store.get(arg_id);
+            try bindings.put(type_param.id, arg);
         }
 
-        return field.type.substitute(&bindings, alloc);
+        return field_type.substitute(&bindings, type_store, alloc);
     }
 
     pub fn resolveOffset(
         self: *const @This(),
         instance: ClassInstance,
         field_index: usize,
-        program: *const Program,
+        program: *Program,
         alloc: std.mem.Allocator,
     ) !usize {
         var offset: usize = 0;
@@ -199,12 +203,15 @@ pub const RecordInfo = struct {
             );
         }
         for (self.fields.items[0..field_index]) |*field| {
-            const field_type = if (field.type == .type_variable or field.type == .@"union")
-                try self.resolveFieldType(field, instance, alloc)
-            else
-                try field.type.clone(alloc);
-            defer field_type.deinit(alloc);
-            offset += try field_type.sizeOfType();
+            const field_type = program.type_store.get(field.type);
+            // const t =
+            if (field_type == .type_variable or field_type == .@"union") {
+                const t = try self.resolveFieldType(field, instance, &program.type_store, alloc);
+                defer t.deinit(alloc);
+                offset += try t.sizeOfType(program.type_store);
+            } else {
+                offset += try field_type.sizeOfType(program.type_store);
+            }
         }
         return offset;
     }

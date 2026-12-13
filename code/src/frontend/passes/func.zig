@@ -6,6 +6,7 @@ const Param = @import("common").function.Param;
 const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 const TypeInfo = @import("common").types.TypeInfo;
+const TypeId = @import("common").types.TypeId;
 const ValueRef = @import("common").ir.ValueRef;
 
 /// sets default params
@@ -23,7 +24,7 @@ pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
 }
 
 fn rewriteFunction(
-    program: *const Program,
+    program: *Program,
     function: *Function,
     function_params: *std.StringHashMap([]Param),
     alloc: std.mem.Allocator,
@@ -67,9 +68,10 @@ fn rewriteFunction(
                                 return error.ExpectedDefault;
                             };
 
+                            const default_type = default.toType(program.type_store);
                             const default_arg: TypedOperand = .{
                                 .operand = function.nextTemp(),
-                                .type = try default.toType().clone(alloc),
+                                .type = try program.type_store.intern(default_type, alloc),
                             };
 
                             switch (default) {
@@ -90,16 +92,17 @@ fn rewriteFunction(
                                 },
                             }
                             // FIXME: this layer shouldnt need to work so hard to create a string
-                            if (default == .composite and param.type == .instance and std.mem.eql(u8, program.classes.items[param.type.instance.class_id].name, "str")) {
-                                const class = program.classes.items[param.type.instance.class_id];
+                            const param_type = program.type_store.get(param.type);
+                            if (default == .composite and param_type == .instance and std.mem.eql(u8, program.classes.items[param_type.instance.class_id].name, "str")) {
+                                const class = program.classes.items[param_type.instance.class_id];
                                 const string: TypedOperand = .{
                                     .operand = function.nextTemp(),
-                                    .type = .{
+                                    .type = try program.type_store.intern(.{
                                         .instance = .{
                                             .class_id = class.id,
-                                            .args = try alloc.alloc(TypeInfo, 0),
+                                            .args = try alloc.alloc(TypeId, 0),
                                         },
-                                    },
+                                    }, alloc),
                                 };
 
                                 const args = try alloc.alloc(TypedOperand, 1);

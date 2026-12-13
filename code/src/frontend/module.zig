@@ -66,7 +66,7 @@ pub const ModuleGraph = struct {
     /// avoid walking duplicate modules
     visited: []bool,
 
-    pub fn walkAll(self: *const @This(), ir_builder: *IrBuilder, alloc: std.mem.Allocator) !void {
+    pub fn declareAll(self: *const @This(), ir_builder: *IrBuilder, alloc: std.mem.Allocator) !void {
         // declare classes
         for (self.modules) |module| {
             ir_builder.current_module_id = module.id;
@@ -94,6 +94,9 @@ pub const ModuleGraph = struct {
             ir_builder.function_origin = module.origin;
             try declareFunctionsInAst(module.ast, ir_builder, alloc);
         }
+    }
+
+    pub fn emitMir(self: *const @This(), ir_builder: *IrBuilder, alloc: std.mem.Allocator) !void {
         // walk modules
         @memset(self.visited, false);
         for (self.runtime_modules) |module_id| {

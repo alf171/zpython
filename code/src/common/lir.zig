@@ -220,10 +220,13 @@ pub const Instruction = union(enum) {
                 debugPrint("\n", .{});
             },
             .cast => |c| {
-                c.dst.operand.print();
-                debugPrint(" <- ({s})", .{@tagName(c.dst.type)});
-                c.src.operand.print();
-                debugPrint("\n", .{});
+                // FIXME: need type_store
+                _ = c;
+                // c.dst.operand.print();
+                //
+                // debugPrint(" <- ({s})", .{@tagName(c.dst.type)});
+                // c.src.operand.print();
+                // debugPrint("\n", .{});
             },
             else => |term| {
                 std.debug.panic("ir instruction not impl: {s}", .{@tagName(term)});
@@ -493,7 +496,7 @@ pub const Instruction = union(enum) {
     pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
         switch (self.*) {
             .function_ref => |fr| {
-                fr.dst.type.deinit(alloc);
+                // fr.dst.type.deinit(alloc);
                 alloc.free(fr.label);
             },
             .function_call => |fc| {
@@ -535,36 +538,36 @@ pub const Instruction = union(enum) {
                 s.else_value.deinit(alloc);
             },
             .move => |m| {
-                m.dst.type.deinit(alloc);
+                // m.dst.type.deinit(alloc);
                 m.src.deinit(alloc);
             },
             .store_local => |sl| {
                 alloc.free(sl.local.name);
-                sl.local.type.deinit(alloc);
-                sl.src.type.deinit(alloc);
+                // sl.local.type.deinit(alloc);
+                // sl.src.type.deinit(alloc);
             },
             .load_local => |ll| {
                 alloc.free(ll.local.name);
                 ll.dst.deinit(alloc);
             },
-            .load_offset => |lo| {
-                lo.dst.type.deinit(alloc);
-                lo.src.type.deinit(alloc);
-                switch (lo.offset) {
-                    .top => |top| {
-                        top.type.deinit(alloc);
-                    },
-                    .constant => {},
-                }
-            },
+            // .load_offset => |lo| {
+            // lo.dst.type.deinit(alloc);
+            // lo.src.type.deinit(alloc);
+            // switch (lo.offset) {
+            //     .top => |top| {
+            //         top.type.deinit(alloc);
+            //     },
+            //     .constant => {},
+            // }
+            // },
             .store_offset => |so| {
-                so.dst.type.deinit(alloc);
-                so.src.type.deinit(alloc);
+                // so.dst.type.deinit(alloc);
+                // so.src.type.deinit(alloc);
                 so.offset.deinit(alloc);
             },
-            .stack_alloc => |so| {
-                so.dst.type.deinit(alloc);
-            },
+            // .stack_alloc => |so| {
+            // so.dst.type.deinit(alloc);
+            // },
             else => {},
         }
     }

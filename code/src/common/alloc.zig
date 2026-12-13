@@ -8,6 +8,8 @@ const TempId = @import("function.zig").TempId;
 const MemoryId = @import("function.zig").MemoryId;
 const Function = @import("function.zig").Function;
 const TypeInfo = @import("types.zig").TypeInfo;
+const TypeId = @import("types.zig").TypeId;
+const TypeStore = @import("types.zig").TypeStore;
 const RegisterType = @import("register.zig").RegisterType;
 const RegisterClass = @import("register.zig").RegisterClass;
 
@@ -248,23 +250,29 @@ pub const Operand = union(enum) {
 pub const TypedOperand = struct {
     operand: Operand,
     /// type snapshot
-    type: TypeInfo,
+    type: TypeId,
 
     pub fn equal(self: @This(), other: @This()) bool {
         return self.operand.equal(other.operand);
     }
 
     /// clone type since it can be heap allocated
+    /// FIXME: not case anymore with interning
     pub fn clone(self: @This(), alloc: std.mem.Allocator) !@This() {
-        return .{ .operand = self.operand, .type = try self.type.clone(alloc) };
+        // return .{ .operand = self.operand, .type = try self.type.clone(alloc) };
+        _ = alloc;
+        return self;
     }
 
     pub fn deinit(self: @This(), alloc: std.mem.Allocator) void {
-        self.type.deinit(alloc);
+        _ = self;
+        _ = alloc;
+        // self.type.deinit(alloc);
     }
 
-    pub fn replaceType(self: *@This(), t: TypeInfo, alloc: std.mem.Allocator) void {
-        self.type.replaceType(t, alloc);
+    pub fn replaceType(self: *@This(), t: TypeInfo, type_store: *TypeStore, alloc: std.mem.Allocator) !void {
+        defer t.deinit(alloc);
+        self.type = try type_store.intern(t, alloc);
     }
 };
 

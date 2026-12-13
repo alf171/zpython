@@ -7,6 +7,7 @@ const Param = @import("common").function.Param;
 const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 const TypeInfo = @import("common").types.TypeInfo;
+const TypeId = @import("common").types.TypeId;
 const ValueRef = @import("common").ir.ValueRef;
 const GpuListField = @import("common").gpu.GpuListField;
 
@@ -49,7 +50,7 @@ pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
 }
 
 fn rewriteFunction(
-    program: *const Program,
+    program: *Program,
     function: *Function,
     alloc: std.mem.Allocator,
 ) !void {
@@ -77,15 +78,11 @@ fn rewriteFunction(
                             }
                             elements.deinit(alloc);
                         }
-                        var element_types: ArrayList(TypeInfo) = .empty;
-                        errdefer {
-                            for (element_types.items) |elem| {
-                                elem.deinit(alloc);
-                            }
-                            element_types.deinit(alloc);
-                        }
+                        var element_types: ArrayList(TypeId) = .empty;
+                        defer element_types.deinit(alloc);
                         for (gl.args) |arg| {
-                            const arg_layout = try buildGpuArgLayout(arg.type, program, alloc);
+                            const arg_type = program.type_store.get(arg.type);
+                            const arg_layout = try buildGpuArgLayout(arg_type, program, alloc);
                             defer arg_layout.deinit(alloc);
                             switch (arg_layout) {
                                 // emit: [value, 0]
@@ -93,19 +90,19 @@ fn rewriteFunction(
                                     try elements.append(alloc, .{ .top = try arg.clone(alloc) });
                                     try elements.append(alloc, .{ .constant = .{ .i64 = 0 } });
                                     try elements.append(alloc, .{ .constant = .{ .i64 = 0 } });
-                                    try element_types.append(alloc, .i64);
-                                    try element_types.append(alloc, .i64);
-                                    try element_types.append(alloc, .i64);
+                                    try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
+                                    try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
+                                    try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
                                 },
                                 // [value, <byte_count>]
                                 .array => |array| {
                                     try elements.append(alloc, .{ .top = try arg.clone(alloc) });
-                                    try element_types.append(alloc, try arg.type.clone(alloc));
+                                    try element_types.append(alloc, arg.type);
                                     // const byte_count = 8 + elem_size * elem_count;
                                     // emit instructions since elem_count is only known at runtime
                                     const elem_size_value: TypedOperand = .{
                                         .operand = function.nextTemp(),
-                                        .type = .i64,
+                                        .type = try program.type_store.intern(.i64, alloc),
                                     };
                                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                         .dst = elem_size_value,
@@ -113,7 +110,7 @@ fn rewriteFunction(
                                     } } });
                                     const elem_count: TypedOperand = .{
                                         .operand = function.nextTemp(),
-                                        .type = .i64,
+                                        .type = try program.type_store.intern(.i64, alloc),
                                     };
                                     try new_instructions.append(alloc, .{ .len = .{
                                         .dst = elem_count,
@@ -121,7 +118,7 @@ fn rewriteFunction(
                                     } });
                                     const data_bytes: TypedOperand = .{
                                         .operand = function.nextTemp(),
-                                        .type = .i64,
+                                        .type = try program.type_store.intern(.i64, alloc),
                                     };
                                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                                         .dst = data_bytes,
@@ -131,11 +128,11 @@ fn rewriteFunction(
                                     } } });
                                     const byte_count: TypedOperand = .{
                                         .operand = function.nextTemp(),
-                                        .type = .i64,
+                                        .type = try program.type_store.intern(.i64, alloc),
                                     };
                                     const eight: TypedOperand = .{
                                         .operand = function.nextTemp(),
-                                        .type = .i64,
+                                        .type = try program.type_store.intern(.i64, alloc),
                                     };
                                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                         .dst = eight,
@@ -148,16 +145,15 @@ fn rewriteFunction(
                                         .rhs = eight,
                                     } } });
                                     try elements.append(alloc, .{ .top = try byte_count.clone(alloc) });
-                                    try element_types.append(alloc, .i64);
+                                    try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
                                     try elements.append(alloc, .{ .constant = .{ .i64 = 0 } });
-                                    try element_types.append(alloc, .i64);
+                                    try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
                                 },
                                 .instance => |instance| {
                                     var list_elements: ArrayList(ValueRef) = .empty;
-                                    var list_types: ArrayList(TypeInfo) = .empty;
+                                    const list_types: []u32 = try alloc.alloc(u32, 0);
                                     var list_field_count: usize = 0;
                                     defer list_elements.deinit(alloc);
-                                    defer list_types.deinit(alloc);
                                     for (instance.fields) |field| {
                                         switch (field.layout) {
                                             .scalar => {},
@@ -169,8 +165,8 @@ fn rewriteFunction(
                                                 try list_elements.append(alloc, .{ .constant = .{
                                                     .i64 = @intCast(list.element_size),
                                                 } });
-                                                try element_types.append(alloc, .i64);
-                                                try element_types.append(alloc, .i64);
+                                                try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
+                                                try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
                                             },
                                             else => |e| {
                                                 std.debug.print("cant handle {s}\n", .{@tagName(e)});
@@ -181,9 +177,7 @@ fn rewriteFunction(
                                     // FIXME: CLEAN THIS CODE UP
                                     const list_fields_dst: TypedOperand = .{
                                         .operand = function.nextTemp(),
-                                        .type = .{ .tuple = .{
-                                            .elements = try list_types.toOwnedSlice(alloc),
-                                        } },
+                                        .type = try program.type_store.intern(.{ .tuple = list_types }, alloc),
                                     };
                                     try new_instructions.append(alloc, .{
                                         .tuple_literal = .{
@@ -192,13 +186,14 @@ fn rewriteFunction(
                                         },
                                     });
 
-                                    const layout_types = try alloc.alloc(TypeInfo, 3);
-                                    layout_types[0] = .i64;
-                                    layout_types[1] = .i64;
-                                    layout_types[2] = try list_fields_dst.type.clone(alloc);
+                                    const layout_types = try alloc.alloc(u32, 3);
+                                    defer alloc.free(layout_types);
+                                    layout_types[0] = try program.type_store.intern(.i64, alloc);
+                                    layout_types[1] = try program.type_store.intern(.i64, alloc);
+                                    layout_types[2] = list_fields_dst.type;
                                     const layout_dst: TypedOperand = .{
                                         .operand = function.nextTemp(),
-                                        .type = .{ .tuple = .{ .elements = layout_types } },
+                                        .type = try program.type_store.intern(.{ .tuple = layout_types }, alloc),
                                     };
                                     const layout_elements = try alloc.alloc(ValueRef, 3);
                                     layout_elements[0] = .{
@@ -228,17 +223,15 @@ fn rewriteFunction(
                                     try elements.append(alloc, .{
                                         .top = try layout_dst.clone(alloc),
                                     });
-                                    try element_types.append(alloc, try arg.type.clone(alloc));
-                                    try element_types.append(alloc, .i64);
-                                    try element_types.append(alloc, try layout_dst.type.clone(alloc));
+                                    try element_types.append(alloc, arg.type);
+                                    try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
+                                    try element_types.append(alloc, layout_dst.type);
                                 },
                             }
                         }
                         const dst: TypedOperand = .{
                             .operand = function.nextTemp(),
-                            .type = .{ .tuple = .{
-                                .elements = try element_types.toOwnedSlice(alloc),
-                            } },
+                            .type = try program.type_store.intern(.{ .tuple = element_types.items }, alloc),
                         };
                         try new_instructions.append(alloc, .{
                             .tuple_literal = .{
@@ -250,7 +243,7 @@ fn rewriteFunction(
                     }
                     const arg_count: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = .i64,
+                        .type = try program.type_store.intern(.i64, alloc),
                     };
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                         .dst = arg_count,
@@ -259,17 +252,18 @@ fn rewriteFunction(
                     try new_args.append(alloc, arg_count);
                     try new_args.append(alloc, try gl.work_items.clone(alloc));
                     const kernel_elements = try alloc.alloc(ValueRef, gl.kernel.len + 1);
-                    const kernel_type = try alloc.alloc(TypeInfo, gl.kernel.len + 1);
+                    const kernel_type = try alloc.alloc(TypeId, gl.kernel.len + 1);
+                    defer alloc.free(kernel_type);
                     for (gl.kernel, 0..) |ch, i| {
                         kernel_elements[i] = .{ .constant = .{ .char = ch } };
-                        kernel_type[i] = .char;
+                        kernel_type[i] = try program.type_store.intern(.char, alloc);
                     }
                     kernel_elements[gl.kernel.len] = .{ .constant = .{ .char = 0 } };
-                    kernel_type[gl.kernel.len] = .char;
+                    kernel_type[gl.kernel.len] = try program.type_store.intern(.char, alloc);
 
                     const kernel_name: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = .{ .tuple = .{ .elements = kernel_type } },
+                        .type = try program.type_store.intern(.{ .tuple = kernel_type }, alloc),
                     };
                     try new_args.append(alloc, kernel_name);
                     if (gl.workgroup_size) |ws| {
@@ -278,7 +272,7 @@ fn rewriteFunction(
                         // infer (1,1,1)
                         const ws: TypedOperand = .{
                             .operand = function.nextTemp(),
-                            .type = .ptr,
+                            .type = try program.type_store.intern(.ptr, alloc),
                         };
                         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                             .dst = ws,
@@ -311,10 +305,13 @@ fn rewriteFunction(
     }
 }
 
-fn buildGpuArgLayout(type_info: TypeInfo, program: *const Program, alloc: std.mem.Allocator) !GpuArgLayout {
+fn buildGpuArgLayout(type_info: TypeInfo, program: *Program, alloc: std.mem.Allocator) !GpuArgLayout {
     return switch (type_info) {
-        .i64, .i32, .callable => .{ .scalar = .{ .size = try type_info.sizeOfType() } },
-        .array => |array| .{ .array = .{ .element_size = try array.element.sizeOfType() } },
+        .i64, .i32, .callable => .{ .scalar = .{ .size = try type_info.sizeOfType(program.type_store) } },
+        .array => |id| blk: {
+            const array = program.type_store.get(id);
+            break :blk .{ .array = .{ .element_size = try array.sizeOfType(program.type_store) } };
+        },
         .instance => |instance| {
             for (program.classes.items) |class| {
                 if (class.id == instance.class_id) {
@@ -327,7 +324,7 @@ fn buildGpuArgLayout(type_info: TypeInfo, program: *const Program, alloc: std.me
                         alloc.free(fields);
                     }
                     for (class.kind.record.fields.items, 0..) |field, i| {
-                        const field_type = try class.kind.record.resolveFieldType(&field, instance, alloc);
+                        const field_type = try class.kind.record.resolveFieldType(&field, instance, &program.type_store, alloc);
                         defer field_type.deinit(alloc);
                         fields[i] = .{
                             .offset = try class.kind.record.resolveOffset(instance, i, program, alloc),

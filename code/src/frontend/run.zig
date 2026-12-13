@@ -43,6 +43,7 @@ pub fn walkAstWithRuntime(
     defer ir_builder.deinit(alloc);
     errdefer ir_builder.program.deinit(alloc);
 
-    try graph.walkAll(&ir_builder, alloc);
+    try graph.declareAll(&ir_builder, alloc);
+    try graph.emitMir(&ir_builder, alloc);
     return ir_builder.program;
 }

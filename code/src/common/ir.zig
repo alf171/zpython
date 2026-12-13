@@ -4,6 +4,8 @@ const LirInstruction = @import("lir.zig").Instruction;
 const ArrayList = std.ArrayList;
 const TypeInfo = @import("types.zig").TypeInfo;
 const TypedOperand = @import("alloc.zig").TypedOperand;
+const TypeStore = @import("types.zig").TypeStore;
+const TypeId = @import("types.zig").TypeId;
 const Operand = @import("alloc.zig").Operand;
 const RegisterType = @import("register.zig").RegisterType;
 const RegisterClass = @import("register.zig").RegisterClass;
@@ -55,13 +57,13 @@ pub const ScopeId = u16;
 pub const LocalInfo = struct {
     id: LocalId,
     name: []const u8,
-    type: TypeInfo,
+    type: TypeId,
 
     pub fn clone(self: @This(), alloc: std.mem.Allocator) !@This() {
         return .{
             .id = self.id,
             .name = try alloc.dupe(u8, self.name),
-            .type = try self.type.clone(alloc),
+            .type = self.type,
         };
     }
 };
@@ -225,9 +227,9 @@ pub const ConstValue = union(enum) {
         };
     }
 
-    pub fn coherce(self: @This(), expected_type: ?TypeInfo, alloc: std.mem.Allocator) !@This() {
+    pub fn coherce(self: @This(), expected_type: ?TypeInfo, type_store: TypeStore, alloc: std.mem.Allocator) !@This() {
         const t = expected_type orelse return self;
-        if (t.containsGenericVariable(null)) return self;
+        if (t.containsGenericVariable(null, type_store)) return self;
         return switch (self) {
             .i64 => |value| switch (t) {
                 .i64, .@"enum" => self,
@@ -236,9 +238,9 @@ pub const ConstValue = union(enum) {
                 .f32 => .{ .f32 = @floatFromInt(value) },
                 .bool => .{ .bool = value != 0 },
                 else => {
-                    const lhs = try self.toType().toString(alloc);
+                    const lhs = try self.toType().toString(type_store, alloc);
                     defer alloc.free(lhs);
-                    const rhs = try t.toString(alloc);
+                    const rhs = try t.toString(type_store, alloc);
                     defer alloc.free(rhs);
                     std.debug.print("trying to coherce from {s} to {s}\n", .{ lhs, rhs });
                     return error.InvalidConstantCohersion;
@@ -258,10 +260,11 @@ pub const ValueRef = union(enum) {
     top: TypedOperand,
     constant: ConstValue,
 
-    pub fn toType(self: @This(), alloc: std.mem.Allocator) !TypeInfo {
+    pub fn toType(self: @This(), type_store: TypeStore, alloc: std.mem.Allocator) !TypeInfo {
+        _ = alloc;
         return switch (self) {
             .constant => |c| c.toType(),
-            .top => |top| try top.type.clone(alloc),
+            .top => |top| type_store.get(top.type),
         };
     }
 
@@ -280,10 +283,12 @@ pub const ValueRef = union(enum) {
     }
 
     pub fn deinit(self: @This(), alloc: std.mem.Allocator) void {
-        switch (self) {
-            .top => |top| top.type.deinit(alloc),
-            .constant => {},
-        }
+        _ = self;
+        _ = alloc;
+        // switch (self) {
+        //     .top => |top| top.type.deinit(alloc),
+        //     .constant => {},
+        // }
     }
 };
 

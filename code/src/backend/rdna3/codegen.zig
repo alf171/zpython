@@ -5,6 +5,7 @@ const common = @import("common");
 const Operand = common.alloc.Operand;
 const Program = common.program.Program;
 const TypeInfo = common.types.TypeInfo;
+const TypeStore = common.types.TypeStore;
 const Block = common.ir.BasicBlock;
 const ConstValue = common.ir.ConstValue;
 const BasicBlock = common.ir.BasicBlock;
@@ -27,7 +28,7 @@ pub fn emit(
         if (function.kind != .gpu_kernel) {
             continue;
         }
-        try emitKernel(&out, &function, abi, alloc);
+        try emitKernel(&out, &function, abi, program.type_store, alloc);
     }
 
     return out.toOwnedSlice(alloc);
@@ -37,6 +38,7 @@ pub fn emitKernel(
     out: *ArrayList(u8),
     function: *const Function,
     abi: Abi,
+    type_store: TypeStore,
     alloc: std.mem.Allocator,
 ) !void {
     var lds_bytes: usize = 0;
@@ -158,7 +160,7 @@ pub fn emitKernel(
                                     return error.NotImpl;
                                 },
                             },
-                            .top => |top| switch (top.type) {
+                            .top => |top| switch (type_store.get(top.type)) {
                                 .array, .ptr, .i64, .f64, .instance => {
                                     const src = try abi.regFor(top.operand);
                                     std.debug.assert(dst.reg_type == .vgpr);
@@ -189,6 +191,7 @@ pub fn emitKernel(
                     },
                     .binop => |binop| {
                         const dst = try abi.regFor(binop.dst.operand);
+                        const dst_type = type_store.get(binop.dst.type);
                         std.debug.assert(dst.reg_type == .vgpr);
                         const lhs = try abi.regFor(binop.lhs.operand);
                         const rhs = try abi.regFor(binop.rhs.operand);
@@ -199,7 +202,8 @@ pub fn emitKernel(
                                 std.debug.assert(rhs.reg_type == .vgpr);
                                 std.debug.assert(lhs.count == 1);
                                 std.debug.assert(rhs.count == 1);
-                                const t = switch (binop.lhs.type) {
+                                const lhs_type = type_store.get(binop.lhs.type);
+                                const t = switch (lhs_type) {
                                     .bool => "u32",
                                     .i32 => "i32",
                                     .f32 => "f32",
@@ -209,7 +213,7 @@ pub fn emitKernel(
                                     },
                                 };
                                 // NOTE: rhs can technically be vector or scalar!
-                                try out.print(alloc, "\tv_cmp_{s}_{s} vcc_lo, v{d}, v{d}\n", .{ condForCmp(cmp, binop.lhs.type), t, lhs.base, rhs.base });
+                                try out.print(alloc, "\tv_cmp_{s}_{s} vcc_lo, v{d}, v{d}\n", .{ condForCmp(cmp, lhs_type), t, lhs.base, rhs.base });
                                 try out.print(alloc, "\tv_cndmask_b32 v{d}, 0, 1, vcc_lo\n", .{dst.base});
                             },
                             .bop => |bop| blk: {
@@ -229,7 +233,7 @@ pub fn emitKernel(
                                 defer alloc.free(src1_reg);
                                 break :blk switch (bop) {
                                     .add => {
-                                        switch (binop.dst.type) {
+                                        switch (dst_type) {
                                             .f32 => try out.print(alloc, "\tv_add_f32 {s}, {s}, {s}\n", .{ dst_reg, src0_reg, src1_reg }),
                                             else => try out.print(alloc, "\tv_add_u32 {s}, {s}, {s}\n", .{ dst_reg, src0_reg, src1_reg }),
                                         }
@@ -237,7 +241,7 @@ pub fn emitKernel(
                                             try out.print(alloc, "\tv_mov_b32_e32 v{d}, 0\n", .{dst.base + 1});
                                     },
                                     .mul => {
-                                        switch (binop.dst.type) {
+                                        switch (dst_type) {
                                             .f32 => {
                                                 try out.print(alloc, "\tv_mul_f32 {s}, {s}, {s}\n", .{ dst_reg, src0_reg, src1_reg });
                                             },
@@ -252,7 +256,7 @@ pub fn emitKernel(
                                     .sub => {
                                         // sub is not communitiive
                                         std.debug.assert(src1.reg_type == .vgpr);
-                                        switch (binop.dst.type) {
+                                        switch (dst_type) {
                                             .f32 => try out.print(alloc, "\tv_sub_f32 {s}, {s}, {s}\n", .{ dst_reg, src0_reg, src1_reg }),
                                             else => try out.print(alloc, "\tv_sub_u32 {s}, {s}, {s}\n", .{ dst_reg, src0_reg, src1_reg }),
                                         }
@@ -260,7 +264,7 @@ pub fn emitKernel(
                                     .div => {
                                         // div is not communitiive
                                         std.debug.assert(src1.reg_type == .vgpr);
-                                        switch (binop.dst.type) {
+                                        switch (dst_type) {
                                             .f32 => {
                                                 const reciprocal = try abi.scratchReg(0, 1, .vgpr);
                                                 const reciprocal_reg = try reciprocal.toString(alloc);
@@ -294,12 +298,14 @@ pub fn emitKernel(
                             .top => |top| try abi.regFor(top.operand),
                         };
                         const src = try abi.regFor(so.src.operand);
+                        const dst_type = type_store.get(so.dst.type);
+                        const src_type = type_store.get(so.src.type);
                         // emit ds_* variant
-                        if (so.dst.type == .lds_ptr) {
+                        if (dst_type == .lds_ptr) {
                             // addr = base + offset
                             const addr = try abi.scratchReg(0, 1, .vgpr);
                             try out.print(alloc, "\tv_add_u32 v{d}, v{d}, v{d}\n", .{ addr.base, base.base, offset.base });
-                            switch (so.src.type) {
+                            switch (src_type) {
                                 .i64, .f64 => try out.print(alloc, "\tds_store_b64 v{d}, v[{d}:{d}]\n", .{ addr.base, src.base, src.base + 1 }),
                                 .i32, .f32 => try out.print(alloc, "\tds_store_b32 v{d}, v{d}\n", .{ addr.base, src.base }),
                                 else => unreachable,
@@ -310,7 +316,7 @@ pub fn emitKernel(
                         switch (base.reg_type) {
                             .sgpr => {
                                 // *(base + offset) = src
-                                switch (so.src.type) {
+                                switch (src_type) {
                                     .i64, .array => {
                                         try out.print(alloc, "\tglobal_store_b64 v{d}, v[{d}:{d}], s[{d}:{d}]\n", .{
                                             offset.base,
@@ -359,7 +365,7 @@ pub fn emitKernel(
                                     offset.base + 1,
                                 });
                                 // address = src
-                                switch (so.src.type) {
+                                switch (src_type) {
                                     .i64 => {
                                         std.debug.assert(src.count == 2);
                                         try out.print(alloc, "\tglobal_store_b64 v[{d}:{d}], v[{d}:{d}], off\n", .{
@@ -412,12 +418,14 @@ pub fn emitKernel(
                             .top => |top| try abi.regFor(top.operand),
                         };
                         const src = try abi.regFor(lo.src.operand);
-                        if (lo.src.type == .lds_ptr) {
+                        const dst_type = type_store.get(lo.dst.type);
+                        const src_type = type_store.get(lo.src.type);
+                        if (src_type == .lds_ptr) {
                             // emit ds_* variant
                             const addr = try abi.scratchReg(0, 1, .vgpr);
                             // addr = base + index
                             try out.print(alloc, "\tv_add_u32 v{d}, v{d}, v{d}\n", .{ addr.base, src.base, offset.base });
-                            switch (lo.dst.type) {
+                            switch (dst_type) {
                                 .i64, .f64 => try out.print(alloc, "\tds_load_b64 v[{d}:{d}], v{d}\n", .{ dst.base, dst.base + 1, addr.base }),
                                 .i32, .f32 => try out.print(alloc, "\tds_load_b32 v{d}, v{d}\n", .{ dst.base, addr.base }),
                                 else => unreachable,
@@ -434,7 +442,7 @@ pub fn emitKernel(
                                 const address = try abi.scratchReg(0, 2, .vgpr);
                                 try out.print(alloc, "\tv_add_co_u32 v{d}, vcc_lo, v{d}, v{d}\n", .{ address.base, src.base, offset.base });
                                 try out.print(alloc, "\tv_add_co_ci_u32 v{d}, vcc_lo, v{d}, v{d}, vcc_lo\n", .{ address.base + 1, src.base + 1, offset.base + 1 });
-                                switch (lo.dst.type) {
+                                switch (dst_type) {
                                     .i64, .array, .instance => {
                                         std.debug.assert(dst.count == 2);
                                         try out.print(alloc, "\tglobal_load_b64 v[{d}:{d}], v[{d}:{d}], off\n", .{ dst.base, dst.base + 1, address.base, address.base + 1 });
@@ -454,7 +462,7 @@ pub fn emitKernel(
                                 }
                             },
                             .sgpr => {
-                                switch (lo.dst.type) {
+                                switch (dst_type) {
                                     .i64, .array, .f64 => {
                                         try out.print(alloc, "\tglobal_load_b64 v[{d}:{d}], v{d}, s[{d}:{d}]\n", .{
                                             dst.base,
@@ -553,9 +561,10 @@ pub fn emitKernel(
                         std.debug.assert(dst.reg_type == .vgpr);
                         std.debug.assert(src.count == 1);
                         std.debug.assert(src.reg_type == .vgpr);
+                        const src_type = type_store.get(uo.src.type);
                         switch (uo.op) {
                             .exp2 => {
-                                switch (uo.src.type) {
+                                switch (src_type) {
                                     .f32 => {
                                         try out.print(alloc, "\tv_exp_f32 v{d}, v{d}\n", .{ dst.base, src.base });
                                     },
@@ -570,7 +579,7 @@ pub fn emitKernel(
                                 }
                             },
                             .sqrt => {
-                                switch (uo.src.type) {
+                                switch (src_type) {
                                     .f32 => {
                                         try out.print(alloc, "\tv_sqrt_f32 v{d}, v{d}\n", .{ dst.base, src.base });
                                     },

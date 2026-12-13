@@ -13,6 +13,8 @@ const Function = @import("common").function.Function;
 const FunctionType = @import("common").function.FunctionType;
 const TypeInfo = @import("common").types.TypeInfo;
 const TypeParam = @import("common").function.TypeParam;
+const TypeVarId = @import("common").types.TypeVarId;
+const TypeStore = @import("common").types.TypeStore;
 
 const BasicBlock = @import("common").ir.BasicBlock;
 const Operand = @import("common").alloc.Operand;
@@ -92,7 +94,7 @@ pub const LocalScope = struct {
         }
         self.local_values.deinit(alloc);
         for (self.locals.items) |local| {
-            local.type.deinit(alloc);
+            // local.type.deinit(alloc);
             alloc.free(local.name);
         }
         self.locals.deinit(alloc);
@@ -117,7 +119,7 @@ pub const LocalScope = struct {
         }
     }
 
-    pub fn getOrCreateLocal(self: *@This(), name: []const u8, typeInfo: ?TypeInfo, alloc: std.mem.Allocator) !LocalId {
+    pub fn getOrCreateLocal(self: *@This(), name: []const u8, type_info: ?TypeInfo, type_store: *TypeStore, alloc: std.mem.Allocator) !LocalId {
         // already existed
         if (self.locals_by_name.get(name)) |local| {
             return local;
@@ -125,13 +127,14 @@ pub const LocalScope = struct {
         // needs to get created
         const id: LocalId = @intCast(self.locals.items.len);
         try self.locals_by_name.put(try alloc.dupe(u8, name), id);
+        const t = if (type_info) |t|
+            try type_store.intern(t, alloc)
+        else
+            try type_store.intern(.any, alloc);
         try self.locals.append(alloc, .{
             .id = id,
             .name = try alloc.dupe(u8, name),
-            .type = if (typeInfo) |t|
-                try t.clone(alloc)
-            else
-                .any,
+            .type = t,
         });
         return id;
     }
@@ -157,6 +160,7 @@ pub const LoopContext = struct {
 
 pub const IrBuilder = struct {
     program: Program,
+    next_type_var_id: TypeVarId,
     current_block: BlockId,
     current_function: ?usize,
     current_class: ?ClassId,
@@ -180,6 +184,7 @@ pub const IrBuilder = struct {
 
         return .{
             .program = program,
+            .next_type_var_id = 0,
             .current_function = null,
             .current_block = 0,
             .current_class = null,
@@ -244,6 +249,12 @@ pub const IrBuilder = struct {
 
     pub fn nextClassIdx(self: *@This()) ClassId {
         return @intCast(self.program.classes.items.len);
+    }
+
+    pub fn nextTypeVarId(self: *@This()) TypeVarId {
+        const id = self.next_type_var_id;
+        self.next_type_var_id += 1;
+        return id;
     }
 
     /// O(function) scan looking for matching name

@@ -3,19 +3,20 @@ const HashMap = std.AutoHashMap;
 const Operand = @import("common").alloc.Operand;
 const ValueRef = @import("common").ir.ValueRef;
 const TypedOperand = @import("common").alloc.TypedOperand;
+const TypeStore = @import("common").types.TypeStore;
 const Function = @import("common").function.Function;
 const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 
 /// handles buisness logic of storing [size] [elements...] when consumers just see elements
 pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
-    try rewriteFunction(&program.main, alloc);
+    try rewriteFunction(&program.main, &program.type_store, alloc);
     for (program.functions.items) |*function| {
-        try rewriteFunction(function, alloc);
+        try rewriteFunction(function, &program.type_store, alloc);
     }
 }
 
-fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
+fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         var new_instructions = std.ArrayList(Instruction).empty;
         try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
@@ -24,11 +25,12 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {
                 .len => |l| {
-                    if (l.src.type == .tuple) {
-                        const tuple = l.src.type.tuple;
+                    const src_type = type_store.get(l.src.type);
+                    if (src_type == .tuple) {
+                        const tuple = src_type.tuple;
                         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                             .dst = l.dst,
-                            .src = .{ .constant = .{ .i64 = @intCast(tuple.elements.len) } },
+                            .src = .{ .constant = .{ .i64 = @intCast(tuple.len) } },
                         } } });
                         instruction.deinit(alloc);
                     } else {
@@ -36,13 +38,20 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                     }
                 },
                 .subscript => |s| {
-                    if (s.src.type != .tuple) {
+                    const src_type = type_store.get(s.src.type);
+                    if (src_type != .tuple) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
-                    const scaled: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+                    const scaled: TypedOperand = .{
+                        .operand = function.nextTemp(),
+                        .type = try type_store.intern(.i64, alloc),
+                    };
                     // scaled = index * 8
-                    const eight: TypedOperand = .{ .operand = function.nextTemp(), .type = .i64 };
+                    const eight: TypedOperand = .{
+                        .operand = function.nextTemp(),
+                        .type = try type_store.intern(.i64, alloc),
+                    };
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                         .dst = eight,
                         .src = .{ .constant = .{ .i64 = 8 } },
@@ -65,7 +74,7 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                 .tuple_literal => |tl| {
                     const bytes: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = .i64,
+                        .type = try type_store.intern(.i64, alloc),
                     };
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                         .dst = bytes,
@@ -82,7 +91,10 @@ fn rewriteFunction(function: *Function, alloc: std.mem.Allocator) !void {
                     for (tl.elements, 0..) |element, i| {
                         const src = switch (element) {
                             .constant => |c| blk: {
-                                const constant: TypedOperand = .{ .operand = function.nextTemp(), .type = c.toType() };
+                                const constant: TypedOperand = .{
+                                    .operand = function.nextTemp(),
+                                    .type = try type_store.intern(c.toType(), alloc),
+                                };
                                 try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                     .dst = constant,
                                     .src = .{ .constant = c },

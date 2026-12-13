@@ -92,13 +92,13 @@ pub fn walkLoop(
             .pred = entry_block,
             .value = .{
                 .operand = .unknown,
-                .type = .any,
+                .type = try ir_builder.program.type_store.intern(.any, alloc),
             },
         };
 
         const dst: TypedOperand = .{
             .operand = ir_builder.nextTemp(),
-            .type = try before_val.type.clone(alloc),
+            .type = before_val.type,
         };
         try ir_builder.emit(.{ .phi = .{
             .dst = dst,
@@ -124,12 +124,12 @@ pub fn walkLoop(
             .pred = entry_block,
             .value = .{
                 .operand = .unknown,
-                .type = .any,
+                .type = try ir_builder.program.type_store.intern(.any, alloc),
             },
         };
         const dst = TypedOperand{
             .operand = ir_builder.nextTemp(),
-            .type = try carry.initial.type.clone(alloc),
+            .type = carry.initial.type,
         };
         try ir_builder.emit(Instruction{ .phi = .{
             .dst = dst,
@@ -145,7 +145,7 @@ pub fn walkLoop(
         .compare => |comp| blk: {
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = .bool,
+                .type = try ir_builder.program.type_store.intern(.bool, alloc),
             };
             const lhs = ir_builder.currentScope().local_values.map.get(comp.local) orelse return error.LocalNotFound;
             const rhs = ir_builder.currentScope().local_values.map.get(comp.rhs_local) orelse return error.LocalNotFound;
@@ -160,7 +160,7 @@ pub fn walkLoop(
         .operand_compare => |comp| blk: {
             const dst: TypedOperand = .{
                 .operand = ir_builder.nextTemp(),
-                .type = .bool,
+                .type = try ir_builder.program.type_store.intern(.bool, alloc),
             };
             const lhs = carries[comp.carry_index].current;
             try ir_builder.emit(.{ .lir = .{ .binop = .{

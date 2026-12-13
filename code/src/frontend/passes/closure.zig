@@ -39,7 +39,7 @@ pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
 
 fn rewriteFunction(
     function: *Function,
-    program: *const Program,
+    program: *Program,
     incoming_targets: *std.StringHashMap(HashMap(usize, []const u8)),
     known_targets: *HashMap(Operand, []const u8),
     alloc: std.mem.Allocator,
@@ -61,7 +61,8 @@ fn rewriteFunction(
                             },
                         };
                         for (fc.args, 0..) |arg, i| {
-                            if (arg.type != .callable) continue;
+                            const arg_type = program.type_store.get(arg.type);
+                            if (arg_type != .callable) continue;
 
                             const target = known_targets.get(arg.operand) orelse {
                                 return error.CantFindFunction;
@@ -106,11 +107,17 @@ fn rewriteFunction(
                     }
                     const size_temp = function.nextTemp();
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                        .dst = .{ .operand = size_temp, .type = .i64 },
+                        .dst = .{
+                            .operand = size_temp,
+                            .type = try program.type_store.intern(.i64, alloc),
+                        },
                         .src = .{ .constant = .{ .i64 = @intCast((cc.captures.len + 1) * 8) } },
                     } } });
                     const args = try alloc.dupe(TypedOperand, &.{
-                        .{ .operand = size_temp, .type = .i64 },
+                        .{
+                            .operand = size_temp,
+                            .type = try program.type_store.intern(.i64, alloc),
+                        },
                     });
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                         .dst = try cc.dst.clone(alloc),
@@ -121,11 +128,8 @@ fn rewriteFunction(
                     } } });
                     const closure_fn: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = try cc.dst.type.clone(alloc),
+                        .type = cc.dst.type,
                     };
-                    const closure_type = try closure_fn.type.toString(alloc);
-                    defer alloc.free(closure_type);
-                    // std.debug.print("closure type for {s}: {s}\n", .{ cc.label, closure_type });
                     try new_instructions.append(alloc, .{ .lir = .{ .function_ref = .{
                         .dst = closure_fn,
                         .label = try alloc.dupe(u8, cc.label),
@@ -168,7 +172,7 @@ fn rewriteFunction(
                     }
                     const fn_ptr: TypedOperand = .{
                         .operand = function.nextTemp(),
-                        .type = try cc.callee.type.clone(alloc),
+                        .type = cc.callee.type,
                     };
 
                     try new_instructions.append(alloc, .{ .lir = .{ .load_offset = .{

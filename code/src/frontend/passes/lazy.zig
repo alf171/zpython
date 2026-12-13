@@ -7,6 +7,7 @@ const LocalId = @import("common").ir.LocalId;
 const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 const TypeInfo = @import("common").types.TypeInfo;
+const TypeStore = @import("common").types.TypeStore;
 
 const LazyKey = union(enum) {
     operand: Operand,
@@ -25,14 +26,19 @@ pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
     var producers = HashMap(LazyKey, LazyProducers).init(alloc);
     defer producers.deinit();
 
-    try rewriteFunction(&program.main, &producers, alloc);
+    try rewriteFunction(&program.main, &producers, program.type_store, alloc);
     for (program.functions.items) |*function| {
         producers.clearRetainingCapacity();
-        try rewriteFunction(function, &producers, alloc);
+        try rewriteFunction(function, &producers, program.type_store, alloc);
     }
 }
 
-fn rewriteFunction(function: *Function, producers: *HashMap(LazyKey, LazyProducers), alloc: std.mem.Allocator) !void {
+fn rewriteFunction(
+    function: *Function,
+    producers: *HashMap(LazyKey, LazyProducers),
+    type_store: TypeStore,
+    alloc: std.mem.Allocator,
+) !void {
     for (function.blocks.items) |*block| {
         var new_instructions: std.ArrayList(Instruction) = .empty;
         try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
@@ -48,7 +54,7 @@ fn rewriteFunction(function: *Function, producers: *HashMap(LazyKey, LazyProduce
                     instruction.deinit(alloc);
                 },
                 .subscript => |s| {
-                    if (s.src.type != .lazy) {
+                    if (type_store.get(s.src.type) != .lazy) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }

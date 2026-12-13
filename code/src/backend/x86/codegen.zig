@@ -5,6 +5,7 @@ const common = @import("common");
 const RegisterType = common.register.RegisterType;
 const LirProgram = common.program.LirProgram;
 const TypeInfo = common.types.TypeInfo;
+const TypeStore = common.types.TypeStore;
 const Block = common.ir.LirBasicBlock;
 const ConstValue = common.ir.ConstValue;
 const Function = common.function.LirFunction;
@@ -17,7 +18,7 @@ pub fn emit(program: *const LirProgram, abi: Abi, alloc: std.mem.Allocator) ![]u
 
     try createProgramHeader(&out, alloc);
     for (program.functions) |function| {
-        try emitFunction(&out, function, abi, alloc);
+        try emitFunction(&out, function, abi, program.type_store, alloc);
     }
     try createFooter(&out, alloc);
 
@@ -28,6 +29,7 @@ fn emitFunction(
     out: *ArrayList(u8),
     function: Function,
     abi: Abi,
+    type_store: TypeStore,
     alloc: std.mem.Allocator,
 ) !void {
     // emit comment used by metrics for function origin metrics
@@ -93,7 +95,8 @@ fn emitFunction(
                             }
                         },
                         .top => |src_top| {
-                            const mov_isnt = if (m.dst.type == .f64) "movsd" else "movq";
+                            const dst_type = type_store.get(m.dst.type);
+                            const mov_isnt = if (dst_type == .f64) "movsd" else "movq";
                             switch (m.dst.operand) {
                                 .reg => |dst_reg| {
                                     switch (src_top.operand) {
@@ -137,15 +140,19 @@ fn emitFunction(
                 .store_offset => |so| {
                     const dst = try abi.regFor(so.dst.operand);
                     const src = try abi.regFor(so.src.operand);
+                    const src_type = type_store.get(so.src.type);
                     switch (so.offset) {
                         .constant => |c| switch (c) {
-                            .i64 => |offset| try emitStoreConstant(out, dst, src, offset, so.src.type, alloc),
+                            .i64 => |offset| {
+                                try emitStoreConstant(out, dst, src, offset, src_type, alloc);
+                            },
                             else => return error.NotImpl,
                         },
                         .top => |top| {
-                            std.debug.assert(top.type == .i64);
+                            const top_type = type_store.get(top.type);
+                            std.debug.assert(top_type == .i64);
                             const offset = try abi.regFor(top.operand);
-                            switch (so.src.type) {
+                            switch (src_type) {
                                 // HACK: unions shouldnt be here
                                 .i64, .array, .instance, .@"union", .tuple => {
                                     try out.print(alloc, "\tmovq %{s}, (%{s},%{s})\n", .{ src, dst, offset });
@@ -175,15 +182,16 @@ fn emitFunction(
                     const lhs = try abi.regFor(binop.lhs.operand);
                     const rhs = try abi.regFor(binop.rhs.operand);
 
+                    const dst_type = type_store.get(binop.dst.type);
                     switch (binop.op) {
                         .bop => |bop| switch (bop) {
                             .add => {
-                                const add_inst = switch (binop.dst.type) {
+                                const add_inst = switch (dst_type) {
                                     .f64 => "addsd",
                                     .f32 => "addss",
                                     else => "addq",
                                 };
-                                const mov_inst = switch (binop.dst.type) {
+                                const mov_inst = switch (dst_type) {
                                     .f64 => "movsd",
                                     .f32 => "movss",
                                     else => "movq",
@@ -198,10 +206,10 @@ fn emitFunction(
                                 }
                             },
                             .sub => {
-                                const sub_inst = if (binop.dst.type == .f64) "subsd" else "subq";
-                                const mov_inst = if (binop.dst.type == .f64) "movsd" else "movq";
+                                const sub_inst = if (dst_type == .f64) "subsd" else "subq";
+                                const mov_inst = if (dst_type == .f64) "movsd" else "movq";
                                 if (std.mem.eql(u8, dst, rhs)) {
-                                    const scratch_reg = try abi.scratchReg(0, binop.dst.type.toRegisterType(.host));
+                                    const scratch_reg = try abi.scratchReg(0, dst_type.toRegisterType(.host));
                                     try out.print(alloc, "\t{s} %{s}, %{s}\n", .{ mov_inst, rhs, scratch_reg });
                                     try out.print(alloc, "\t{s} %{s}, %{s}\n", .{ mov_inst, lhs, dst });
                                     try out.print(alloc, "\t{s} %{s}, %{s}\n", .{ sub_inst, scratch_reg, dst });
@@ -213,7 +221,7 @@ fn emitFunction(
                                 }
                             },
                             .mul => {
-                                const mult_inst = if (binop.dst.type == .f64) "mulsd" else "imulq";
+                                const mult_inst = if (dst_type == .f64) "mulsd" else "imulq";
                                 if (std.mem.eql(u8, dst, lhs)) {
                                     try out.print(alloc, "\t{s} %{s}, %{s}\n", .{ mult_inst, rhs, dst });
                                 } else if (std.mem.eql(u8, dst, rhs)) {
@@ -224,7 +232,7 @@ fn emitFunction(
                                 }
                             },
                             .div => {
-                                switch (binop.dst.type) {
+                                switch (dst_type) {
                                     .f64 => {
                                         try out.print(alloc, "\tsubq $8, %rsp\n", .{});
                                         try out.print(alloc, "\tmovsd %{s}, (%rsp)\n", .{rhs});
@@ -272,7 +280,8 @@ fn emitFunction(
                                 try out.print(alloc, "\tmovq %{s}, %{s}\n", .{ scratch, dst });
                             },
                             .lshift, .rshift => {
-                                if (binop.lhs.type == .f64) {
+                                const lhs_type = type_store.get(binop.lhs.type);
+                                if (lhs_type == .f64) {
                                     return error.InvalidFloat;
                                 }
                                 const shift_inst = switch (bop) {
@@ -294,7 +303,8 @@ fn emitFunction(
                             },
                         },
                         .cmp => |cmp| {
-                            const reg_type = binop.lhs.type.toRegisterType(.host);
+                            const lhs_type = type_store.get(binop.lhs.type);
+                            const reg_type = lhs_type.toRegisterType(.host);
                             const scratch = try abi.scratchReg(0, .gp);
                             const scratch8 = reg8(scratch);
                             switch (reg_type) {
@@ -348,10 +358,11 @@ fn emitFunction(
                 },
                 .unaryop => |u| {
                     const dst = try abi.regFor(u.dst.operand);
+                    const dst_type = type_store.get(u.dst.type);
                     const src = try abi.regFor(u.src.operand);
                     try out.print(alloc, "\t movq %{s}, %{s}\n", .{ src, dst });
                     switch (u.op) {
-                        .neg => switch (u.dst.type) {
+                        .neg => switch (dst_type) {
                             .f64 => {
                                 const fp_scratch_reg = try abi.scratchReg(0, .f);
                                 const gp_scratch_reg = try abi.scratchReg(0, .gp);
@@ -368,7 +379,7 @@ fn emitFunction(
                             },
                             else => try out.print(alloc, "\tnegq %{s}\n", .{dst}),
                         },
-                        .sqrt => switch (u.dst.type) {
+                        .sqrt => switch (dst_type) {
                             .f64 => try out.print(alloc, "\tsqrtsd %{s}, %{s}\n", .{ src, dst }),
                             .f32 => try out.print(alloc, "\tsqrtss %{s}, %{s}\n", .{ src, dst }),
                             else => |e| {
@@ -385,10 +396,12 @@ fn emitFunction(
                 .cast => |c| {
                     const dst = try abi.regFor(c.dst.operand);
                     const src = try abi.regFor(c.src.operand);
+                    const dst_type = type_store.get(c.dst.type);
+                    const src_type = type_store.get(c.src.type);
                     // type a -> type b
-                    switch (c.src.type) {
+                    switch (src_type) {
                         // TODO: consolidate this logic
-                        .i32 => switch (c.dst.type) {
+                        .i32 => switch (dst_type) {
                             .f64 => {
                                 try out.print(alloc, "\tcvtsi2sdl %{s}, %{s}\n", .{ reg32(src), dst });
                             },
@@ -400,13 +413,13 @@ fn emitFunction(
                             },
                             else => {
                                 std.debug.print("unsupported cast: {s} -> {s}\n", .{
-                                    @tagName(c.src.type),
-                                    @tagName(c.dst.type),
+                                    @tagName(src_type),
+                                    @tagName(dst_type),
                                 });
                                 return error.UnsupportedCast;
                             },
                         },
-                        .i64 => switch (c.dst.type) {
+                        .i64 => switch (dst_type) {
                             .f64 => {
                                 try out.print(alloc, "\tcvtsi2sdq %{s}, %{s}\n", .{ src, dst });
                             },
@@ -421,13 +434,13 @@ fn emitFunction(
                             },
                             else => {
                                 std.debug.print("unsupported cast: {s} -> {s}\n", .{
-                                    @tagName(c.src.type),
-                                    @tagName(c.dst.type),
+                                    @tagName(src_type),
+                                    @tagName(dst_type),
                                 });
                                 return error.UnsupportedCast;
                             },
                         },
-                        .f64 => switch (c.dst.type) {
+                        .f64 => switch (dst_type) {
                             .i64 => {
                                 try out.print(alloc, "\tcvttsd2siq %{s}, %{s}\n", .{ src, dst });
                             },
@@ -437,12 +450,12 @@ fn emitFunction(
                             else => {
                                 std.debug.print(
                                     "unsupported cast: {s} -> {s}\n",
-                                    .{ @tagName(c.src.type), @tagName(c.dst.type) },
+                                    .{ @tagName(src_type), @tagName(dst_type) },
                                 );
                                 return error.UnsupportedCast;
                             },
                         },
-                        .f32 => switch (c.dst.type) {
+                        .f32 => switch (dst_type) {
                             .f64 => {
                                 try out.print(alloc, "\tcvtss2sd %{s}, %{s}\n", .{ src, dst });
                             },
@@ -450,7 +463,7 @@ fn emitFunction(
                                 return error.UnsupportedCast;
                             },
                         },
-                        .char => switch (c.dst.type) {
+                        .char => switch (dst_type) {
                             .i64 => {
                                 try out.print(alloc, "\tmovzbq %{s}, %{s}\n", .{ reg8(src), dst });
                             },
@@ -465,7 +478,7 @@ fn emitFunction(
                             else => {
                                 std.debug.print(
                                     "unsupported cast: {s} -> {s}\n",
-                                    .{ @tagName(c.src.type), @tagName(c.dst.type) },
+                                    .{ @tagName(src_type), @tagName(dst_type) },
                                 );
                                 return error.UnsupportedCast;
                             },
@@ -473,7 +486,7 @@ fn emitFunction(
                         else => {
                             std.debug.print(
                                 "unsupported cast: {s} -> {s}\n",
-                                .{ @tagName(c.src.type), @tagName(c.dst.type) },
+                                .{ @tagName(src_type), @tagName(dst_type) },
                             );
                             return error.UnsupportedCast;
                         },
@@ -481,15 +494,16 @@ fn emitFunction(
                 },
                 .load_offset => |lo| {
                     const dst = try abi.regFor(lo.dst.operand);
+                    const dst_type = type_store.get(lo.dst.type);
                     const src = try abi.regFor(lo.src.operand);
                     switch (lo.offset) {
                         .constant => |c| switch (c) {
-                            .i64 => |offset| try emitLoadConstant(out, dst, src, offset, lo.dst.type, alloc),
+                            .i64 => |offset| try emitLoadConstant(out, dst, src, offset, dst_type, type_store, alloc),
                             else => return error.NotImpl,
                         },
                         .top => |top| {
                             const offset = try abi.regFor(top.operand);
-                            switch (lo.dst.type) {
+                            switch (dst_type) {
                                 .f64 => {
                                     try out.print(alloc, "\tmovsd (%{s},%{s}), %{s}\n", .{ offset, src, dst });
                                 },
@@ -611,6 +625,7 @@ fn emitLoadConstant(
     src: []const u8,
     offset: i64,
     type_: TypeInfo,
+    type_store: TypeStore,
     alloc: std.mem.Allocator,
 ) !void {
     switch (type_) {
@@ -621,8 +636,8 @@ fn emitLoadConstant(
         // FIXME: add a type pass to remove unions
         .@"union" => |u| {
             if (u.members.len != 2) return error.Invalid;
-            const a = u.members[0];
-            const b = u.members[1];
+            const a = type_store.get(u.members[0]);
+            const b = type_store.get(u.members[1]);
             if (!(a == .instance and b == .none) or (a == .none and b == .instance)) {
                 return error.InvalidUnion;
             }

@@ -8,6 +8,7 @@ const LirFunction = @import("function.zig").LirFunction;
 const FunctionType = @import("function.zig").FunctionType;
 const Param = @import("function.zig").Param;
 const TypeParam = @import("function.zig").TypeParam;
+const TypeStore = @import("types.zig").TypeStore;
 const Operand = @import("alloc.zig").Operand;
 const TypeInfo = @import("types.zig").TypeInfo;
 const ModuleId = @import("module.zig").ModuleId;
@@ -16,6 +17,7 @@ pub const Program = struct {
     main: Function,
     functions: ArrayList(Function),
     classes: ArrayList(ClassInfo),
+    type_store: TypeStore,
 
     pub fn init(module_id: ModuleId, module_name: []const u8, alloc: std.mem.Allocator) !Program {
         const params = try alloc.alloc(Param, 0);
@@ -37,6 +39,7 @@ pub const Program = struct {
             ),
             .functions = .empty,
             .classes = .empty,
+            .type_store = .init(alloc),
         };
     }
 
@@ -50,6 +53,7 @@ pub const Program = struct {
             class.deinit(alloc);
         }
         self.classes.deinit(alloc);
+        self.type_store.deinit(alloc);
     }
 
     pub fn print(self: @This()) !void {
@@ -106,6 +110,7 @@ pub const Program = struct {
         }
         return .{
             .functions = try functions.toOwnedSlice(alloc),
+            .type_store = program.type_store,
         };
     }
 };
@@ -113,4 +118,5 @@ pub const Program = struct {
 pub const LirProgram = struct {
     // the first function is main
     functions: []const LirFunction,
+    type_store: TypeStore,
 };

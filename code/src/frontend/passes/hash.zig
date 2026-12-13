@@ -30,7 +30,7 @@ fn rewriteFunction(
         for (block.instructions.items) |*instruction| {
             switch (instruction.*) {
                 .hash => |h| {
-                    switch (h.src.type) {
+                    switch (program.type_store.get(h.src.type)) {
                         .instance => |instance| {
                             const class = &program.classes.items[instance.class_id];
                             const method = class.kind.record.findMethod("__hash__") orelse {

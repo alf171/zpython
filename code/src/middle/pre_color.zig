@@ -8,18 +8,19 @@ const Operand = @import("common").alloc.Operand;
 const Instruction = @import("common").mir.Instruction;
 const IGraph = @import("igraph.zig").IGraph;
 const PhysicalReg = @import("common").ir.PhysicalReg;
+const TypeStore = @import("common").types.TypeStore;
 
 pub fn apply(ir_program: *IrProgram, abi: CpuAbi, alloc: std.mem.Allocator) !void {
-    try applyFunction(&ir_program.main, abi, alloc);
+    try applyFunction(&ir_program.main, abi, &ir_program.type_store, alloc);
     for (ir_program.functions.items) |*function| {
         // only color cpu abi for now
         if (function.kind == .gpu_kernel)
             continue;
-        try applyFunction(function, abi, alloc);
+        try applyFunction(function, abi, &ir_program.type_store, alloc);
     }
 }
 
-pub fn applyFunction(function: *Function, abi: CpuAbi, alloc: std.mem.Allocator) !void {
+pub fn applyFunction(function: *Function, abi: CpuAbi, type_store: *TypeStore, alloc: std.mem.Allocator) !void {
     for (function.blocks.items) |*block| {
         var new_instructions: std.ArrayList(Instruction) = .empty;
         try new_instructions.ensureTotalCapacity(alloc, block.instructions.items.len);
@@ -32,7 +33,7 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, alloc: std.mem.Allocator)
                         if (fr.value) |src_op| {
                             const reg: TypedOperand = .{
                                 .operand = .{ .reg = abi.getFunctionReturn(function.return_type) },
-                                .type = try function.return_type.clone(alloc),
+                                .type = try type_store.intern(function.return_type, alloc),
                             };
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                 .dst = reg,
@@ -57,26 +58,23 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, alloc: std.mem.Allocator)
                         var args = try alloc.alloc(TypedOperand, fc.args.len);
                         errdefer alloc.free(args);
                         for (fc.args, 0..) |arg, i| {
-                            const reg: Operand = .{ .reg = try abi.paramRegFor(i, arg.type.toRegisterType(function.kind)) };
+                            const arg_type = type_store.get(arg.type);
+                            const reg: Operand = .{
+                                .reg = try abi.paramRegFor(i, arg_type.toRegisterType(function.kind)),
+                            };
                             copies[i] = .{
-                                .dst = .{
-                                    .operand = reg,
-                                    .type = try arg.type.clone(alloc),
-                                },
+                                .dst = .{ .operand = reg, .type = arg.type },
                                 .src = arg.operand,
                             };
-                            args[i] = .{
-                                .operand = reg,
-                                .type = try arg.type.clone(alloc),
-                            };
+                            args[i] = .{ .operand = reg, .type = arg.type };
                         }
                         try new_instructions.append(alloc, .{ .parallel_copy = .{
                             .copies = copies,
                         } });
                         // jumps to function
                         const dst: ?TypedOperand = if (fc.dst) |d| .{
-                            .operand = .{ .reg = abi.getFunctionReturn(d.type) },
-                            .type = try d.type.clone(alloc),
+                            .operand = .{ .reg = abi.getFunctionReturn(type_store.get(d.type)) },
+                            .type = d.type,
                         } else null;
                         try new_instructions.append(alloc, .{
                             .lir = .{
@@ -93,8 +91,8 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, alloc: std.mem.Allocator)
                                 .move = .{
                                     .dst = try d.clone(alloc),
                                     .src = .{ .top = .{
-                                        .operand = .{ .reg = abi.getFunctionReturn(d.type) },
-                                        .type = try d.type.clone(alloc),
+                                        .operand = .{ .reg = abi.getFunctionReturn(type_store.get(d.type)) },
+                                        .type = d.type,
                                     } },
                                 },
                             } });
@@ -104,14 +102,15 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, alloc: std.mem.Allocator)
                     else => try new_instructions.append(alloc, instruction.*),
                 },
                 .function_param => |fp| {
-                    const reg = try abi.paramRegFor(fp.index, fp.dst.type.toRegisterType(function.kind));
+                    const dst_type = type_store.get(fp.dst.type);
+                    const reg = try abi.paramRegFor(fp.index, dst_type.toRegisterType(function.kind));
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                         .dst = try fp.dst.clone(alloc),
                         .src = .{ .top = .{
                             .operand = .{
                                 .reg = reg,
                             },
-                            .type = try fp.dst.type.clone(alloc),
+                            .type = fp.dst.type,
                         } },
                     } } });
                     instruction.deinit(alloc);

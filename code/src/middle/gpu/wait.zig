@@ -7,16 +7,17 @@ const Program = @import("common").program.Program;
 const Function = @import("common").function.Function;
 const Operand = @import("common").alloc.Operand;
 const RegisterType = @import("common").register.RegisterType;
+const TypeStore = @import("common").types.TypeStore;
 
 // https://llvm.org/docs/doxygen/SIInsertWaitcnts_8cpp_source.html
 // insert global waits
 pub fn run(program: *Program, alloc: std.mem.Allocator) !void {
     for (program.functions.items) |*function| {
-        try runFunction(function, alloc);
+        try runFunction(function, program.type_store, alloc);
     }
 }
 
-fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
+fn runFunction(function: *Function, type_store: TypeStore, alloc: std.mem.Allocator) !void {
     if (function.kind != .gpu_kernel) return;
     var pending_vgprs: StaticBitSet = .initEmpty();
     var pending_sgprs: StaticBitSet = .initEmpty();
@@ -88,7 +89,8 @@ fn runFunction(function: *Function, alloc: std.mem.Allocator) !void {
                         .load_offset => |lo| {
                             const reg = lo.dst.operand.reg;
                             const start: usize = reg.id;
-                            const pending = if (lo.src.type != .lds_ptr) &pending_vgprs else &pending_lds_vgprs;
+                            const src_type = type_store.get(lo.src.type);
+                            const pending = if (src_type != .lds_ptr) &pending_vgprs else &pending_lds_vgprs;
                             pending.setRangeValue(.{ .start = start, .end = start + reg.count() }, true);
                         },
                         .waitcnt => |w| {

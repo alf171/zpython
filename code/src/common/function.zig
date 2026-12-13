@@ -4,6 +4,8 @@ const ModuleId = @import("module.zig").ModuleId;
 const TypeVarId = @import("types.zig").TypeVarId;
 const TypeInfo = @import("types.zig").TypeInfo;
 const TypeBindings = @import("types.zig").TypeBindings;
+const TypeId = @import("types.zig").TypeId;
+const TypeStore = @import("types.zig").TypeStore;
 const ConstValue = @import("ir.zig").ConstValue;
 const LocalId = @import("ir.zig").LocalId;
 const ScopeId = @import("ir.zig").ScopeId;
@@ -18,7 +20,7 @@ pub const ParsedConstant = union(enum) {
     immediate: ConstValue,
     composite: struct {
         elements: []ValueRef,
-        type: TypeInfo,
+        type: TypeId,
     },
 
     pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
@@ -26,15 +28,15 @@ pub const ParsedConstant = union(enum) {
             .immediate => return,
             .composite => |comp| {
                 alloc.free(comp.elements);
-                comp.type.deinit(alloc);
+                // comp.type.deinit(alloc);
             },
         }
     }
 
-    pub fn toType(self: @This()) TypeInfo {
+    pub fn toType(self: @This(), type_store: TypeStore) TypeInfo {
         switch (self) {
             .immediate => |imm| return imm.toType(),
-            .composite => |comp| return comp.type,
+            .composite => |comp| return type_store.get(comp.type),
         }
     }
 
@@ -47,7 +49,10 @@ pub const ParsedConstant = union(enum) {
                 for (comp.elements, 0..) |elem, i| {
                     elements[i] = try elem.clone(alloc);
                 }
-                break :blk .{ .composite = .{ .elements = elements, .type = try comp.type.clone(alloc) } };
+                break :blk .{ .composite = .{
+                    .elements = elements,
+                    .type = comp.type,
+                } };
             },
         };
     }
@@ -56,12 +61,12 @@ pub const ParsedConstant = union(enum) {
 /// a function parameter its type and potentially a default value
 pub const Param = struct {
     name: []const u8,
-    type: TypeInfo,
+    type: TypeId,
     default: ?ParsedConstant = null,
 
     pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
         alloc.free(self.name);
-        self.type.deinit(alloc);
+        // self.type.deinit(alloc);
         if (self.default) |*def| {
             def.deinit(alloc);
         }
@@ -242,20 +247,24 @@ pub const Function = struct {
         specialized_name: []const u8,
         specialized_id: usize,
         bindings: *TypeBindings,
+        type_store: *TypeStore,
         alloc: std.mem.Allocator,
     ) !@This() {
         var params = try alloc.alloc(Param, function.params.len);
         errdefer alloc.free(params);
 
         for (function.params, 0..) |param, i| {
+            const param_type = type_store.get(param.type);
+            const concrete = try param_type.substitute(bindings, type_store, alloc);
+            defer concrete.deinit(alloc);
             params[i] = .{
                 .name = try alloc.dupe(u8, param.name),
-                .type = try param.type.substitute(bindings, alloc),
+                .type = try type_store.intern(concrete, alloc),
                 .default = if (param.default) |d| try d.clone(alloc) else null,
             };
         }
 
-        const return_type = try function.return_type.substitute(bindings, alloc);
+        const return_type = try function.return_type.substitute(bindings, type_store, alloc);
 
         var cloned = try Function.init(
             specialized_name,
@@ -286,7 +295,7 @@ pub const Function = struct {
             for (source.instructions.items) |*source_instruct| {
                 var instruct = try source_instruct.clone(alloc);
                 errdefer instruct.deinit(alloc);
-                try instruct.remapInstruction(specialized_id, bindings, alloc);
+                try instruct.remapInstruction(specialized_id, bindings, type_store, alloc);
                 try block.instructions.append(alloc, instruct);
             }
             try cloned.blocks.append(alloc, block);
@@ -297,7 +306,7 @@ pub const Function = struct {
                 .name = try alloc.dupe(u8, capture.name),
                 .scope = capture.scope,
                 .source = capture.source,
-                .type = try capture.type.substitute(bindings, alloc),
+                .type = try capture.type.substitute(bindings, type_store, alloc),
             });
         }
 

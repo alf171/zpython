@@ -13,7 +13,9 @@ const Function = @import("common").function.Function;
 const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 const TypeBindings = @import("common").types.TypeBindings;
+const TypeStore = @import("common").types.TypeStore;
 const TypeInfo = @import("common").types.TypeInfo;
+const TypeId = @import("common").types.TypeId;
 
 pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
     var pending: ArrayList(Function) = .empty;
@@ -81,12 +83,19 @@ fn rewriteFunction(
     }
 }
 
-fn specializeInvocation(callee_name: *[]const u8, program: *Program, pending: *ArrayList(Function), maybe_dst: ?*TypedOperand, args: []TypedOperand, alloc: std.mem.Allocator) !void {
+fn specializeInvocation(
+    callee_name: *[]const u8,
+    program: *Program,
+    pending: *ArrayList(Function),
+    maybe_dst: ?*TypedOperand,
+    args: []TypedOperand,
+    alloc: std.mem.Allocator,
+) !void {
     var maybe_specialized = try specializeCall(callee_name.*, program, pending, args, alloc);
     if (maybe_specialized) |*specialized| {
         defer specialized.deinit(alloc);
         if (maybe_dst) |dst| {
-            dst.replaceType(specialized.takeReturnType(), alloc);
+            try dst.replaceType(specialized.takeReturnType(), &program.type_store, alloc);
         }
 
         alloc.free(callee_name.*);
@@ -143,7 +152,9 @@ fn specializeCall(
 
     // populate
     for (callee.params, args) |param, arg| {
-        try TypeInfo.unify(param.type, arg.type, &bindings, program, alloc);
+        const arg_type = program.type_store.get(arg.type);
+        const param_type = program.type_store.get(param.type);
+        try param_type.unify(arg_type, &bindings, program, alloc);
     }
 
     return try specializeWithBindings(callee, program, pending, &bindings, alloc);
@@ -162,7 +173,7 @@ fn specializeWithBindings(
         const bound_type = bindings.get(type_param.id) orelse {
             return null;
         };
-        if (bound_type.containsGenericVariable(null)) {
+        if (bound_type.containsGenericVariable(null, program.type_store)) {
             return null;
         }
     }
@@ -171,11 +182,12 @@ fn specializeWithBindings(
         callee.name,
         callee.type_params,
         bindings,
+        program.type_store,
         alloc,
     );
     defer alloc.free(specialized_func_name);
 
-    var return_type = try callee.return_type.substitute(bindings, alloc);
+    var return_type = try callee.return_type.substitute(bindings, &program.type_store, alloc);
     errdefer return_type.deinit(alloc);
     // return type can be a generic class also
     _ = try specializeClassInstance(&return_type, program, alloc);
@@ -187,6 +199,7 @@ fn specializeWithBindings(
             specialized_func_name,
             program.functions.items.len + index + 1,
             bindings,
+            &program.type_store,
             alloc,
         );
         errdefer specialized.deinit(alloc);
@@ -259,7 +272,7 @@ fn specializeClassInstance(
     const specialized_id = try specializeClass(program, instance.class_id, args, alloc);
     const replacement: TypeInfo = .{ .instance = .{
         .class_id = specialized_id,
-        .args = try alloc.alloc(TypeInfo, 0),
+        .args = try alloc.alloc(TypeId, 0),
     } };
     type_info.replaceType(replacement, alloc);
 
@@ -269,7 +282,7 @@ fn specializeClassInstance(
 fn specializeClass(
     program: *Program,
     template_id: ClassId,
-    specialized_args: []const TypeInfo,
+    specialized_arg_ids: []const u32,
     alloc: std.mem.Allocator,
 ) !ClassId {
     const template = &program.classes.items[template_id];
@@ -282,15 +295,16 @@ fn specializeClass(
         return template_id;
     }
 
-    if (template.kind.record.type_params.len != specialized_args.len) {
+    if (template.kind.record.type_params.len != specialized_arg_ids.len) {
         return error.InvalidTypeArgCount;
     }
     // Map[T, U] => T.id -> i32, U.id -> f64
-    for (template.kind.record.type_params, specialized_args) |param, arg| {
+    for (template.kind.record.type_params, specialized_arg_ids) |param, arg_id| {
+        const arg = program.type_store.get(arg_id);
         try bindings.put(param.id, try arg.clone(alloc));
     }
 
-    const specialized_name = try specializeName(template.name, template.kind.record.type_params, &bindings, alloc);
+    const specialized_name = try specializeName(template.name, template.kind.record.type_params, &bindings, program.type_store, alloc);
     defer alloc.free(specialized_name);
     // check if specialization already exists
     for (program.classes.items) |class| {
@@ -302,7 +316,7 @@ fn specializeClass(
 
     const specialized_id: ClassId = @intCast(program.classes.items.len);
     // std.debug.print("specialized {s} as class_{d}\n", .{ specialized_name, specialized_id });
-    const specialized = try template.kind.record.specialize(template_id, &bindings, alloc);
+    const specialized = try template.kind.record.specialize(template_id, &bindings, &program.type_store, alloc);
     try program.classes.append(alloc, .{
         .id = specialized_id,
         .name = try alloc.dupe(u8, specialized_name),
@@ -315,6 +329,7 @@ fn specializeName(
     base_name: []const u8,
     type_params: []TypeParam,
     bindings: *TypeBindings,
+    type_store: TypeStore,
     alloc: std.mem.Allocator,
 ) ![]const u8 {
     var out: ArrayList(u8) = .empty;
@@ -329,7 +344,7 @@ fn specializeName(
         if (i != 0) try out.appendSlice(alloc, "_");
 
         const bound_type = bindings.get(type_param.id) orelse return error.ExpectedBinding;
-        const type_name = try bound_type.toString(alloc);
+        const type_name = try bound_type.toString(type_store, alloc);
         defer alloc.free(type_name);
         try out.appendSlice(alloc, type_name);
     }
