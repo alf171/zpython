@@ -1,0 +1,24 @@
+running program: (OPTIM=true)
+root = Json.loads('{"foo": 42}')
+# ouch what a cast...
+print(atoi(cast(str, root.get("foo", cast(dict[str, dict[str, str]]|str, "1")))))
+# root = Json.loads('{"model": {"vocab": {"a": 64}}}')
+# model = cast(dict[str, dict[str, str]], root["model"])
+# vocab = cast(dict[str, str], model["vocab"])
+# print(atoi(vocab["a"]))
+
+performance report: (ORIGIN=user)
+number of asm lines: 137
+mov count: 103
+memory load count: 6
+memory store count: 30
+conditional jumps: 0
+unconditional jumps: 1
+comparisons: 0
+returns: 1
+call count: 18
+spill rounds: 0
+
+actual output:
+42
+[!!memory report!!]: allocs=24 frees=24 allocated_bytes=326 freed_bytes=326

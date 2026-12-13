@@ -54,12 +54,12 @@ fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Alloca
                         .i32 => blk: {
                             const dst: TypedOperand = .{
                                 .operand = function.nextTemp(),
-                                .type = try program.type_store.intern(.f64, alloc),
+                                .type = try program.type_store.intern(.i64, alloc),
                             };
                             try new_instructions.append(alloc, .{ .lir = .{ .cast = .{
                                 .dst = .{
                                     .operand = dst.operand,
-                                    .type = try program.type_store.intern(.f64, alloc),
+                                    .type = try program.type_store.intern(.i64, alloc),
                                 },
                                 .src = try p.src.clone(alloc),
                             } } });

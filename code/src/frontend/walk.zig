@@ -840,6 +840,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             };
             if (maybe_function) |function| {
                 var params = try alloc.alloc(TypeId, function.params.len);
+                defer alloc.free(params);
                 for (function.params, 0..) |param, i| {
                     params[i] = param.type;
                 }

@@ -176,7 +176,7 @@ pub const RecordInfo = struct {
         defer bindings.deinit(alloc);
         for (self.type_params, args) |type_param, arg_id| {
             const arg = type_store.get(arg_id);
-            try bindings.put(type_param.id, arg);
+            try bindings.put(type_param.id, try arg.clone(alloc));
         }
 
         return field_type.substitute(&bindings, type_store, alloc);

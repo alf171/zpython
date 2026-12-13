@@ -1,0 +1,24 @@
+running program: (OPTIM=true)
+nine: f32 = 9.0
+tensor = Tensor.fill((3,3), nine)
+
+three = tensor.sqrt()
+print(three[0, 0])
+swallowing exception from exp(bool, i32)
+swallowing exception from exp(bool, i32)
+
+performance report: (ORIGIN=user)
+number of asm lines: 66
+mov count: 36
+memory load count: 7
+memory store count: 14
+conditional jumps: 0
+unconditional jumps: 1
+comparisons: 0
+returns: 1
+call count: 11
+spill rounds: 1
+
+actual output:
+3.00000
+[!!memory report!!]: allocs=42 frees=42 allocated_bytes=1082 freed_bytes=1082
