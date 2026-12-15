@@ -298,7 +298,7 @@ pub const TypeInfo = union(enum) {
         switch (self) {
             .type_variable => |tv| {
                 if (bindings.get(tv)) |resolves| {
-                    if (!resolves.equal(expected)) {
+                    if (!expected.isAssignable(resolves, program.type_store)) {
                         const lhs = try resolves.toDisplayName(program, alloc);
                         defer alloc.free(lhs);
                         const rhs = try expected.toDisplayName(program, alloc);
@@ -543,6 +543,29 @@ pub const TypeInfo = union(enum) {
                 unreachable;
             },
         };
+    }
+
+    pub fn isAssignable(actual: @This(), expected: @This(), store: TypeStore) bool {
+        if (actual.equal(expected)) return true;
+
+        // str | int -> str (all need to be assignable)
+        if (actual == .@"union") {
+            for (actual.@"union".members) |id| {
+                const member = store.get(id);
+                if (!isAssignable(member, expected, store)) return false;
+            }
+            return true;
+        }
+
+        // str -> str | int (single type needs to be assignable)
+        if (expected == .@"union") {
+            for (expected.@"union".members) |id| {
+                const member = store.get(id);
+                if (isAssignable(actual, member, store)) return true;
+            }
+        }
+
+        return false;
     }
 
     pub fn toString(self: @This(), store: TypeStore, alloc: std.mem.Allocator) ![]const u8 {

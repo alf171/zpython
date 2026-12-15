@@ -8,9 +8,10 @@ const printAstDump = @import("python.zig").printAstDump;
 const parseTypeParams = @import("python.zig").parseTypeParams;
 const parseDecorators = @import("python.zig").parseDecorators;
 const parseTypeAnnotation = @import("python.zig").parseTypeAnnotation;
-const parseConstant = @import("python.zig").parseConstant;
-const makeStringLiteral = @import("python.zig").makeStringLiteral;
+const parseConstant = @import("sema.zig").parseConstant;
+const makeStringLiteral = @import("sema.zig").makeStringLiteral;
 const inferReturnType = @import("sema.zig").inferReturnType;
+const expectedArgumentType = @import("sema.zig").expectedArgumentType;
 const diagnostics = @import("diagnostics.zig");
 
 const Function = @import("common").function.Function;
@@ -199,7 +200,7 @@ fn walkClassDef(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocato
                     std.debug.assert(value_ast != null);
                     const value_obj = c.PyObject_GetAttrString(value_ast, "value");
                     std.debug.assert(value_obj != null);
-                    const value_expr = try parseConstant(value_obj, null, ir_builder, alloc);
+                    const value_expr = try parseConstant(value_obj, null, &ir_builder.program.type_store, alloc);
                     const value = switch (value_expr) {
                         .immediate => |imm| switch (imm) {
                             .i64 => |int| int,
@@ -547,11 +548,11 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
 
                 return try dst.clone(alloc);
             }
-            const parsed_constant = try parseConstant(value_obj, expected_type, ir_builder, alloc);
+            const parsed_constant = try parseConstant(value_obj, expected_type, &ir_builder.program.type_store, alloc);
             switch (parsed_constant) {
                 .immediate => |imm| {
                     const constant_type = if (expected_type) |t|
-                        try ir_builder.program.type_store.intern(try t.clone(alloc), alloc)
+                        try ir_builder.program.type_store.intern(t, alloc)
                     else
                         try ir_builder.program.type_store.intern(imm.toType(), alloc);
                     const dst: TypedOperand = .{
@@ -1364,7 +1365,7 @@ fn walkArray(elements: *PyObject, ir_builder: *IrBuilder, expected_elem_type: ?T
             .Constant => {
                 const value = c.PyObject_GetAttrString(elem, "value");
 
-                const constant = try parseConstant(value, expected_elem_type, ir_builder, alloc);
+                const constant = try parseConstant(value, expected_elem_type, &ir_builder.program.type_store, alloc);
                 switch (constant) {
                     .immediate => |imm| {
                         try result.append(alloc, .{ .constant = imm });
@@ -2445,8 +2446,8 @@ fn walkMethodCall(
                         .type = try ir_builder.program.type_store.intern(.any, alloc),
                     };
                 }
-                std.debug.print("cant find method `{s}` on class `{s}`\n", .{ method_name, class.name });
-                return error.CantFindMethod;
+                diagnostics.report(func, ir_builder.current_file, "cannot find method '{s}'", .{method_name});
+                return error.DiagnosticReported;
             },
             .module => |module_id| {
                 break :blk ir_builder.getModuleFunction(module_id, method_name) orelse {
@@ -2470,7 +2471,8 @@ fn walkMethodCall(
     for (0..@intCast(c.PyList_Size(args_obj))) |i| {
         const arg_obj = c.PyList_GetItem(args_obj, @intCast(i));
         std.debug.assert(arg_obj != null);
-        const arg = try walkExpr(arg_obj, ir_builder, null, alloc);
+        const expected = expectedArgumentType(method, arguments.items.len, ir_builder.program.type_store);
+        const arg = try walkExpr(arg_obj, ir_builder, expected, alloc);
         try arguments.append(alloc, arg);
     }
 

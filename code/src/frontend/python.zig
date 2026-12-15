@@ -16,6 +16,7 @@ const FunctionKind = @import("common").function.FunctionKind;
 const ConstValue = @import("common").ir.ConstValue;
 const ValueRef = @import("common").ir.ValueRef;
 const diagnostics = @import("diagnostics.zig");
+const parseConstant = @import("sema.zig").parseConstant;
 
 pub const c = @cImport({
     @cInclude("Python.h");
@@ -377,7 +378,7 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
         const param_index = params.items.len - default_len + i;
         const param = &params.items[param_index];
         const param_type = ir_builder.program.type_store.get(param.type);
-        params.items[param_index].default = try parseConstant(value_obj, param_type, ir_builder, alloc);
+        params.items[param_index].default = try parseConstant(value_obj, param_type, &ir_builder.program.type_store, alloc);
     }
 
     // walk annotation to get function kind
@@ -420,68 +421,6 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
             .is_static = decorators.staticmethod,
         });
     }
-}
-
-pub fn parseConstant(
-    value_obj: *PyObject,
-    expected_type: ?TypeInfo,
-    ir_builder: *IrBuilder,
-    alloc: std.mem.Allocator,
-) !ParsedConstant {
-    const value_type = getPyType(value_obj);
-    if (value_obj == c.Py_None()) {
-        return .{ .immediate = .none };
-    } else if (std.mem.eql(u8, value_type, "int")) {
-        const value: ConstValue = .{ .i64 = c.PyLong_AsLong(value_obj) };
-        return .{ .immediate = try value.coherce(expected_type, ir_builder.program.type_store, alloc) };
-    } else if (std.mem.eql(u8, value_type, "float")) {
-        const value: ConstValue = .{ .f64 = c.PyFloat_AsDouble(value_obj) };
-        return .{ .immediate = try value.coherce(expected_type, ir_builder.program.type_store, alloc) };
-    } else if (std.mem.eql(u8, value_type, "bool")) {
-        const value: ConstValue = .{ .bool = c.PyObject_IsTrue(value_obj) == 1 };
-        return .{ .immediate = try value.coherce(expected_type, ir_builder.program.type_store, alloc) };
-    } else if (std.mem.eql(u8, value_type, "str")) {
-        var raw_len: isize = 0;
-        const raw = c.PyUnicode_AsUTF8AndSize(value_obj, &raw_len);
-        std.debug.assert(raw != null);
-        const bytes = raw[0..@intCast(raw_len)];
-
-        if (expected_type) |t| {
-            if (t == .char) {
-                std.debug.assert(bytes.len == 1);
-                return .{ .immediate = .{ .char = bytes[0] } };
-            }
-        }
-
-        return try makeStringLiteral(bytes, &ir_builder.program.type_store, alloc);
-    }
-    std.debug.print("cant handle {s}\n", .{value_type});
-    return error.TypeNotImpl;
-}
-
-pub fn makeStringLiteral(bytes: []const u8, type_store: *TypeStore, alloc: std.mem.Allocator) !ParsedConstant {
-    var elements: ArrayList(ValueRef) = .empty;
-    // var element_types: ArrayList(TypeInfo) = .empty;
-    for (bytes) |char| {
-        try elements.append(alloc, .{ .constant = .{
-            .char = char,
-        } });
-        // try element_types.append(alloc, .char);
-    }
-    // null terminator
-    try elements.append(alloc, .{ .constant = .{
-        .char = 0,
-    } });
-    // try element_types.append(alloc, .char);
-
-    const t: TypeInfo = .{
-        .array = try type_store.intern(.char, alloc),
-    };
-
-    return .{ .composite = .{
-        .elements = try elements.toOwnedSlice(alloc),
-        .type = try type_store.intern(t, alloc),
-    } };
 }
 
 pub fn parseTypeAnnotation(

@@ -6,6 +6,7 @@
 class dict[K, V]:
     def __init__(self, keys: array[K], values: array[V]) -> None:
         capacity = len(keys) * 2 + 1
+        # define a zig like multiarray?
         self.keys: array[K] = array_empty(capacity)
         self.values: array[V] = array_empty(capacity)
         self.occupied: array[bool] = array_empty(capacity)
@@ -73,4 +74,14 @@ class dict[K, V]:
                 self[old_keys[i]] = old_values[i]
 
     def __print__(self, end:str="\n") -> None:
-        pass
+        print("{", end="")
+        first = True
+        for i in range(len(self.keys)):
+            if self.occupied[i]:
+                if first == False:
+                    print(", ", end="")
+                print(self.keys[i], end="")
+                print(": ", end="")
+                print(self.values[i], end="")
+                first = False
+        print("}", end=end)
