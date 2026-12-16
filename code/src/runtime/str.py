@@ -1,7 +1,9 @@
 
 class str:
     def __init__(self, data: array[char]) -> None:
-        self.data = data
+        self.data: array[char] = data
+        # exclude trailing \0
+        self.size: i32 = len(self.data) - 1
 
     @inline
     def __getitem__(self, i: int) -> char:
@@ -13,14 +15,13 @@ class str:
 
     @inline
     def __len__(self) -> i32:
-        # exclude trailing \0
-        return len(self.data) - 1
+        return self.size
 
     def __eq__(self, other: str) -> bool:
-        if len(self.data) != len(other.data):
+        if self.size != other.size:
             return False
 
-        for i in range(len(self.data)):
+        for i in range(self.size):
             if self.data[i] != other.data[i]:
                 return False
 
@@ -62,3 +63,26 @@ class str:
     def __atoi__(self) -> i32:
         # ugly cast to move past header
         return atoi(cast(int, self.data) + 8)
+
+    def partition(self, sep: str) -> tuple[str, str, str]:
+        n = len(self)
+        m = len(sep)
+        # assert m > 0
+        for i in range(n - m + 1):
+            j = 0
+            while j < m and self.data[i + j] == sep.data[j]:
+                j += 1
+            if j == m:
+                left = self._slice(0, i)
+                right = self._slice(i+m, n)
+                return (left, sep, right)
+
+        return (self, "", "")
+
+    def _slice(self, start: int, end: int) -> str:
+        size = end - start
+        data: array[char] = array_empty(size + 1)
+        for i in range(size):
+            data[i] = self.data[start + i]
+        data[size] = char(0)
+        return str(data)

@@ -15,3 +15,18 @@ class File:
             result = close(self.fd)
             self.fd = -1
             # assert result == 0
+    
+    def read_all(self) -> str:
+        buffer: array[char] = array_empty(8192)
+        data: list[char] = []
+        count = self.readinto(buffer)
+        while count > 0:
+            for i in range(count):
+                data.append(buffer[i])
+            count = self.readinto(buffer)
+
+        size = data.size
+        data.append(char(0))
+        result = str(data.data)
+        result.size = size
+        return result

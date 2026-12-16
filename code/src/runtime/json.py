@@ -52,6 +52,7 @@ class Json:
     def as_string_list(self) -> list[str]:
         result: list[str] = []
         parser = _Parser(self.text)
+        parser.pos = self.start
         # consume {
         if parser._take('[') == False:
             return result
@@ -73,7 +74,8 @@ class _Parser:
     def _take(self, expected: char) -> bool:
         while self.pos < len(self.text):
             byte = self.text[self.pos]
-            if byte != cast(char, ' '):
+            # skip ascii whitespace chars
+            if int(byte) > 32:
                 if byte != expected:
                     return False
                 self.pos += 1
@@ -90,13 +92,18 @@ class _Parser:
 
     def _string(self) -> str:
         quote: char = '"'
+        escape: char = '\\'
+        escapes: int = 0
         if self._take(quote):
             start = self.pos
             while self.pos < len(self.text):
-                if self.text[self.pos] == quote:
+                if self.text[self.pos] == escape:
+                    self.pos += 1
+                    escapes += 1
+                elif self.text[self.pos] == quote:
                     end = self.pos
                     self.pos += 1
-                    return self._slice(start, end)
+                    return self._slice(start, end, escapes)
                 self.pos += 1
         self.valid = 0
         return ""
@@ -120,12 +127,24 @@ class _Parser:
         depth: int = 0
         opening: char = '{'
         closing: char = '}'
+        opening_array: char = '['
+        closing_array: char = ']'
         comma: char = ','
+        quote: char = '"'
+        escape: char = '\\'
+        in_string: bool = False
         while self.pos < end:
             byte = self.text[self.pos]
-            if byte == opening:
+            if in_string:
+                if byte == escape:
+                    self.pos += 1
+                elif byte == quote:
+                    in_string = False
+            elif byte == quote:
+                in_string = True
+            elif byte == opening or byte == opening_array:
                 depth += 1
-            elif byte == closing:
+            elif byte == closing or byte == closing_array:
                 if depth == 0:
                     return
                 depth -= 1
@@ -134,11 +153,18 @@ class _Parser:
                     return
             self.pos += 1
 
-    def _slice(self, start: int, end: int) -> str:
-        size = end - start
+    def _slice(self, start: int, end: int, escapes: int = 0) -> str:
+        if escapes == 0:
+            return self.text._slice(start, end)
+        # if we have escapes we need to use those as indications which str._slice wont
+        size = end - start - escapes
         data: array[char] = array_empty(size + 1)
         for i in range(size):
-            data[i] = self.text[start + i]
+            # ascii 92 is `\`
+            if int(self.text[start]) == 92:
+                start += 1
+            data[i] = self.text[start]
+            start += 1
         data[size] = char(0)
         return str(data)
 

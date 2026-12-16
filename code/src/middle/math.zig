@@ -53,6 +53,10 @@ pub fn runFunction(function: *Function, type_store: TypeStore, alloc: std.mem.Al
                         const symbol: []const u8 = switch (dst_type) {
                             .f64 => "pow",
                             .f32 => "powf",
+                            .i32, .i64 => {
+                                try new_instructions.append(alloc, instruction.*);
+                                continue;
+                            },
                             else => unreachable,
                         };
 

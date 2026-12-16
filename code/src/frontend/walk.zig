@@ -1049,7 +1049,7 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             std.debug.assert(op_obj != null);
             const op = try getBoolOp(getPyType(op_obj));
             switch (op) {
-                .And => {
+                .And, .Or => {
                     const values_obj = c.PyObject_GetAttrString(stmt, "values");
                     std.debug.assert(values_obj != null);
                     const size = c.PyList_Size(values_obj);
@@ -1073,19 +1073,27 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                             .operand = ir_builder.nextTemp(),
                             .type = try ir_builder.program.type_store.intern(.bool, alloc),
                         };
+                        const if_value: ValueRef = switch (op) {
+                            .And => .{ .top = rhs },
+                            // a or b => a ? true : b
+                            .Or => .{ .constant = .{ .bool = true } },
+                        };
+                        const else_value: ValueRef = switch (op) {
+                            .And => .{ .constant = .{ .bool = false } },
+                            .Or => .{ .top = rhs },
+                        };
                         try ir_builder.emit(.{
                             .lir = .{ .select = .{
                                 .dst = dst,
                                 .condition = result,
-                                .if_value = .{ .top = rhs },
-                                .else_value = .{ .constant = .{ .bool = false } },
+                                .if_value = if_value,
+                                .else_value = else_value,
                             } },
                         }, alloc);
                         result = dst;
                     }
                     return try result.clone(alloc);
                 },
-                else => return error.NotImpl,
             }
         },
         // JoinedStr(values=[FormattedValue(value=Attribute(value=Name(id='self', ctx=Load()), attr='name', ctx=Load()), conversion=-1), Constant(value=' says '), FormattedValue(value=Attribute(value=Name(id='self', ctx=Load()), attr='sounds', ctx=Load()), conversion=-1)])
@@ -2454,7 +2462,12 @@ fn walkMethodCall(
                     return error.CantFindFunction;
                 };
             },
-            else => return error.ExpectedInstance,
+            else => {
+                const actual = try reciever_type.toDisplayName(&ir_builder.program, alloc);
+                defer alloc.free(actual);
+                diagnostics.report(func, ir_builder.current_file, "cannot call method '{s}' on type '{s}'", .{ method_name, actual });
+                return error.DiagnosticReported;
+            },
         };
         break :blk method;
     };
@@ -3156,6 +3169,7 @@ fn getBinOp(expr: *PyObject) !BinOp {
     if (std.mem.eql(u8, name, "RShift")) return .rshift;
     if (std.mem.eql(u8, name, "MatMult")) return .matmul;
     if (std.mem.eql(u8, name, "Pow")) return .pow;
+    if (std.mem.eql(u8, name, "Pow")) return .pow;
 
     std.debug.panic("unsupported binop: {s}", .{name});
     return error.NotFound;
@@ -3252,6 +3266,7 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
 
 fn getBoolOp(name: []const u8) !BoolOp {
     if (std.mem.eql(u8, name, "And")) return .And;
+    if (std.mem.eql(u8, name, "Or")) return .Or;
     std.debug.print("cant handle bool op {s}\n", .{name});
     return error.UnsupportedBoolOp;
 }
