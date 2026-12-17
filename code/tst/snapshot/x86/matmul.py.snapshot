@@ -27,8 +27,8 @@ matmul(
 )
 
 performance report: (ORIGIN=user)
-number of asm lines: 762
-mov count: 608
+number of asm lines: 763
+mov count: 609
 memory load count: 69
 memory store count: 149
 conditional jumps: 3
