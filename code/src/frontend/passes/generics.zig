@@ -62,6 +62,7 @@ fn rewriteFunction(
                                     pending,
                                     if (fc.dst) |*dst| dst else null,
                                     fc.args,
+                                    fc.type_args,
                                     alloc,
                                 );
                             },
@@ -72,7 +73,7 @@ fn rewriteFunction(
                     else => try new_instructions.append(alloc, instruction.*),
                 },
                 .gpu_launch => |*gl| {
-                    try specializeInvocation(&gl.kernel, program, pending, null, gl.args, alloc);
+                    try specializeInvocation(&gl.kernel, program, pending, null, gl.args, &.{}, alloc);
                     try new_instructions.append(alloc, instruction.*);
                 },
                 else => try new_instructions.append(alloc, instruction.*),
@@ -89,9 +90,10 @@ fn specializeInvocation(
     pending: *ArrayList(Function),
     maybe_dst: ?*TypedOperand,
     args: []TypedOperand,
+    type_args: []const TypeId,
     alloc: std.mem.Allocator,
 ) !void {
-    var maybe_specialized = try specializeCall(callee_name.*, program, pending, args, alloc);
+    var maybe_specialized = try specializeCall(callee_name.*, program, pending, args, type_args, alloc);
     if (maybe_specialized) |*specialized| {
         defer specialized.deinit(alloc);
         if (maybe_dst) |dst| {
@@ -134,6 +136,7 @@ fn specializeCall(
     program: *Program,
     pending: *ArrayList(Function),
     args: []const TypedOperand,
+    type_args: []const TypeId,
     alloc: std.mem.Allocator,
 ) !?SpecializeCall {
     const callee = program.findFunction(callee_name) orelse {
@@ -142,12 +145,20 @@ fn specializeCall(
     // check for generics
     var bindings: TypeBindings = .init(alloc);
     defer bindings.deinit(alloc);
+
     // early return if we have no generics
     if (callee.type_params.len == 0) {
         return null;
     }
     if (callee.params.len != args.len) {
         return error.ArgCountMismatch;
+    }
+
+    if (type_args.len != 0) {
+        for (callee.type_params, type_args) |param, arg| {
+            const t = program.type_store.get(arg);
+            try bindings.put(param.id, try t.clone(alloc));
+        }
     }
 
     // populate

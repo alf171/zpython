@@ -141,6 +141,9 @@ fn rewriteUses(instruction: *Instruction, copyMap: *HashMap(Operand, ValueRef)) 
         .local_idx => |*li| {
             li.axis = try resolve(li.axis, copyMap);
         },
+        .workgroup_alloc => |*wa| {
+            wa.byte_count = try resolve(wa.byte_count, copyMap);
+        },
         else => {},
     }
 }

@@ -6,6 +6,7 @@ const getStmtKind = @import("python.zig").getStmtKind;
 const getPyType = @import("python.zig").getPyType;
 const printAstDump = @import("python.zig").printAstDump;
 const parseTypeParams = @import("python.zig").parseTypeParams;
+const parseTypeArgs = @import("python.zig").parseTypeArgs;
 const parseDecorators = @import("python.zig").parseDecorators;
 const parseTypeAnnotation = @import("python.zig").parseTypeAnnotation;
 const parseConstant = @import("sema.zig").parseConstant;
@@ -53,7 +54,7 @@ const PyObject = c.PyObject;
 
 const ExprKind = enum { BinOp, UnaryOp, Compare, Constant, Name, Call, List, Tuple, Subscript, IfExp, Attribute, BoolOp, FString, Lambda, Dict, Unknown };
 
-const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuWait, OpenAt, Read, Close, Cast, SizeOf, Atoi };
+const BuiltinCall = enum { Print, Write, Range, Len, Int, I32, Float, F32, F16, BF16, Char, GlobalIdx, LocalIdx, Max, Exp, Exp2, Log, Cos, Sqrt, Rand, SRand, Type, Hash, ArrayEmpty, WorkgroupAlloc, WorkgroupBarrier, GpuWait, OpenAt, Read, Close, LSeek, Cast, SizeOf, Atoi };
 
 const BoolOp = enum { And, Or };
 
@@ -114,6 +115,7 @@ pub fn walkStmt(raw_stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allo
         .AugAssign => try walkAugAssignment(raw_stmt, ir_builder, alloc),
         .ClassDef => try walkClassDef(raw_stmt, ir_builder, alloc),
         .Continue => try walkContinue(ir_builder, alloc),
+        .Break => try walkBreak(ir_builder, alloc),
         else => {
             std.debug.print("unsupported statement type: {s}: ", .{getPyType(raw_stmt)});
             printAstDump(raw_stmt);
@@ -129,6 +131,16 @@ fn walkContinue(ir_builder: *IrBuilder, alloc: std.mem.Allocator) !void {
     }
     try ir_builder.emit(.{ .lir = .{ .jump = .{
         .target = context.?.continue_target,
+    } } }, alloc);
+}
+
+fn walkBreak(ir_builder: *IrBuilder, alloc: std.mem.Allocator) !void {
+    const context = ir_builder.currentLoop();
+    if (context == null) {
+        return error.InvalidBreak;
+    }
+    try ir_builder.emit(.{ .lir = .{ .jump = .{
+        .target = context.?.break_target,
     } } }, alloc);
 }
 
@@ -859,6 +871,21 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
                 } } }, alloc);
                 return try function_dst.clone(alloc);
             }
+            if (getBuiltinCall(name)) |builtin| {
+                const inner: ?TypeInfo = switch (builtin) {
+                    .BF16 => .bf16,
+                    else => null,
+                };
+                if (inner) |t| {
+                    const type_id = try ir_builder.program.type_store.intern(t, alloc);
+                    return .{
+                        .operand = .unknown,
+                        .type = try ir_builder.program.type_store.intern(.{
+                            .meta_type = type_id,
+                        }, alloc),
+                    };
+                }
+            }
             diagnostics.report(stmt, ir_builder.current_file, "unknown variable '{s}'", .{name});
             return error.DiagnosticReported;
         },
@@ -931,11 +958,11 @@ pub fn walkExpr(stmt: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInf
             const func_kind = getPyType(func);
 
             if (std.mem.eql(u8, func_kind, "Name")) {
-                return walkNamedCall(stmt, func, ir_builder, expected_type, alloc);
+                return walkNamedCall(stmt, func, ir_builder, expected_type, &.{}, alloc);
             } else if (std.mem.eql(u8, func_kind, "Attribute")) {
-                return walkMethodCall(stmt, func, ir_builder, expected_type, alloc);
+                return walkMethodCall(stmt, func, ir_builder, expected_type, &.{}, alloc);
             } else if (std.mem.eql(u8, func_kind, "Subscript")) {
-                return walkGenericCall(stmt, func, ir_builder, alloc);
+                return walkGenericCall(stmt, func, ir_builder, expected_type, alloc);
             }
             std.debug.print("unsupported callee type: {s}\n", .{func_kind});
             return error.UnsupportedCallee;
@@ -1427,6 +1454,7 @@ fn walkNamedCall(
     func: *PyObject,
     ir_builder: *IrBuilder,
     expected_type: ?TypeInfo,
+    type_args: []const TypeId,
     alloc: std.mem.Allocator,
 ) anyerror!TypedOperand {
     const func_id = c.PyObject_GetAttrString(func, "id");
@@ -1437,6 +1465,30 @@ fn walkNamedCall(
 
     const args = c.PyObject_GetAttrString(stmt, "args");
     std.debug.assert(args != null);
+
+    // T(%temp)
+    if (ir_builder.getActiveParmType(std.mem.span(name))) |param| {
+        const value_count = c.PyList_Size(args);
+        if (value_count != 1) {
+            diagnostics.report(stmt, ir_builder.current_file, "cast to '{s}' expects one value, got {d}", .{ std.mem.span(name), value_count });
+            return error.DiagnosticReported;
+        }
+
+        const arg = c.PyList_GetItem(args, 0);
+        const src = try walkExpr(arg, ir_builder, null, alloc);
+        errdefer src.deinit(alloc);
+        const dst: TypedOperand = .{
+            .operand = ir_builder.nextTemp(),
+            .type = try ir_builder.program.type_store.intern(.{
+                .type_variable = param.id,
+            }, alloc),
+        };
+        try ir_builder.emit(.{ .lir = .{ .cast = .{
+            .dst = dst,
+            .src = src,
+        } } }, alloc);
+        return dst;
+    }
 
     const builtin = getBuiltinCall(std.mem.span(name));
 
@@ -1759,6 +1811,34 @@ fn walkNamedCall(
                 } } }, alloc);
                 return try dst.clone(alloc);
             },
+            .LSeek => {
+                std.debug.assert(c.PyList_Size(args) == 3);
+                const arg0 = c.PyList_GetItem(args, 0);
+                std.debug.assert(arg0 != null);
+                const fd = try walkExpr(arg0, ir_builder, .i32, alloc);
+                const arg1 = c.PyList_GetItem(args, 1);
+                std.debug.assert(arg1 != null);
+                const offset = try walkExpr(arg1, ir_builder, .i64, alloc);
+                const arg2 = c.PyList_GetItem(args, 2);
+                std.debug.assert(arg2 != null);
+                const whence = try walkExpr(arg2, ir_builder, .i32, alloc);
+
+                const seek_args = try alloc.alloc(TypedOperand, 3);
+                seek_args[0] = fd;
+                seek_args[1] = offset;
+                seek_args[2] = whence;
+
+                const dst: TypedOperand = .{
+                    .operand = ir_builder.nextTemp(),
+                    .type = try ir_builder.program.type_store.intern(.i64, alloc),
+                };
+                try ir_builder.emit(.{ .lir = .{ .function_call = .{
+                    .dst = dst,
+                    .args = seek_args,
+                    .callee = .{ .direct = try alloc.dupe(u8, "lseek") },
+                } } }, alloc);
+                return try dst.clone(alloc);
+            },
             .Len => {
                 std.debug.assert(c.PyList_Size(args) == 1);
                 const arg0 = c.PyList_GetItem(args, 0);
@@ -1833,15 +1913,17 @@ fn walkNamedCall(
                 } }, alloc);
                 return try typed_dst.clone(alloc);
             },
-            .Int, .I32, .Float, .F32, .Char => |t| {
+            .Int, .I32, .Float, .F32, .F16, .BF16, .Char => |t| {
                 std.debug.assert(c.PyList_Size(args) == 1);
                 const arg0 = c.PyList_GetItem(args, 0);
                 std.debug.assert(arg0 != null);
                 const dst_type: TypeInfo = switch (t) {
                     .Int => .i64,
                     .I32 => .i32,
-                    .F32 => .f32,
                     .Float => .f64,
+                    .F32 => .f32,
+                    .F16 => .f16,
+                    .BF16 => .bf16,
                     .Char => .char,
                     else => unreachable,
                 };
@@ -2065,12 +2147,9 @@ fn walkNamedCall(
                     .operand = ir_builder.nextTemp(),
                     .type = try ir_builder.program.type_store.intern(t, alloc),
                 };
-                const literal = c.PyObject_GetAttrString(arg, "value");
-                std.debug.assert(literal != null);
-                const byte_count = c.PyLong_AsLong(literal.?);
                 try ir_builder.emit(.{ .workgroup_alloc = .{
                     .dst = dst,
-                    .byte_count = @intCast(byte_count),
+                    .byte_count = .{ .top = try value.clone(alloc) },
                 } }, alloc);
 
                 return try dst.clone(alloc);
@@ -2231,35 +2310,55 @@ fn walkNamedCall(
     if (ir_builder.getLocal(name_slice) catch null) |local_id| {
         if (ir_builder.currentScope().local_values.map.get(local_id)) |callee| {
             const callee_type = ir_builder.program.type_store.get(callee.type);
-            if (callee_type == .callable) {
-                const return_type = ir_builder.program.type_store.get(callee_type.callable.returns);
-                const maybe_dst: ?TypedOperand = if (return_type == .none)
-                    null
-                else
-                    .{
+            switch (callee_type) {
+                .callable => {
+                    const return_type = ir_builder.program.type_store.get(callee_type.callable.returns);
+                    const maybe_dst: ?TypedOperand = if (return_type == .none)
+                        null
+                    else
+                        .{
+                            .operand = ir_builder.nextTemp(),
+                            .type = try ir_builder.program.type_store.intern(return_type, alloc),
+                        };
+
+                    try ir_builder.emit(.{
+                        .closure_call = .{
+                            .callee = try callee.clone(alloc),
+                            .dst = if (maybe_dst) |dst| try dst.clone(alloc) else null,
+                            .args = try arguments.toOwnedSlice(alloc),
+                        },
+                    }, alloc);
+
+                    if (maybe_dst) |dst| return dst;
+                    return TypedOperand{
+                        .operand = .unknown,
+                        .type = try ir_builder.program.type_store.intern(.none, alloc),
+                    };
+                },
+                .meta_type => |m| {
+                    if (arguments.items.len != 1) {
+                        return error.InvalidArgCount;
+                    }
+
+                    const dst: TypedOperand = .{
                         .operand = ir_builder.nextTemp(),
-                        .type = try ir_builder.program.type_store.intern(return_type, alloc),
+                        .type = m,
                     };
 
-                try ir_builder.emit(.{
-                    .closure_call = .{
-                        .callee = try callee.clone(alloc),
-                        .dst = if (maybe_dst) |dst| try dst.clone(alloc) else null,
-                        .args = try arguments.toOwnedSlice(alloc),
-                    },
-                }, alloc);
-
-                if (maybe_dst) |dst| return dst;
-                return TypedOperand{
-                    .operand = .unknown,
-                    .type = try ir_builder.program.type_store.intern(.none, alloc),
-                };
+                    try ir_builder.emit(.{ .lir = .{ .cast = .{
+                        .dst = dst,
+                        .src = arguments.items[0],
+                    } } }, alloc);
+                    arguments.deinit(alloc);
+                    return dst;
+                },
+                else => {},
             }
         }
     }
 
     if (direct_callee) |function| {
-        return emitResolvedCall(function, &arguments, ir_builder, alloc);
+        return emitResolvedCall(function, &arguments, type_args, ir_builder, alloc);
     }
 
     // class constructor
@@ -2299,7 +2398,7 @@ fn walkNamedCall(
         return try dst.clone(alloc);
     }
 
-    diagnostics.report(stmt, ir_builder.current_file, "cant find function '{s}'", .{name});
+    diagnostics.report(stmt, ir_builder.current_file, "cannot find function '{s}'", .{name});
     return error.DiagnosticReported;
 }
 
@@ -2309,6 +2408,7 @@ fn walkMethodCall(
     func: *PyObject,
     ir_builder: *IrBuilder,
     expected_type: ?TypeInfo,
+    type_args: []TypeId,
     alloc: std.mem.Allocator,
 ) anyerror!TypedOperand {
     const instance_obj = c.PyObject_GetAttrString(func, "value");
@@ -2480,6 +2580,23 @@ fn walkMethodCall(
         try arguments.append(alloc, value);
     }
     const args_obj = c.PyObject_GetAttrString(stmt, "args");
+    const count: usize = @intCast(c.PyList_Size(args_obj));
+    if (method.kind != .gpu_kernel) {
+        // removes self
+        const params = method.params[arguments.items.len..];
+        const max = params.len;
+        var min = max;
+        for (params) |param| {
+            if (param.default != null) min -= 1;
+        }
+        if (min == max and count != min) {
+            diagnostics.report(func, ir_builder.current_file, "method '{s}' expected {d} arguments, got {d}", .{ method_name, min, count });
+            return error.DiagnosticReported;
+        } else if (count < min or count > max) {
+            diagnostics.report(func, ir_builder.current_file, "method '{s}' expected {d} to {d} arguments, got {d}", .{ method_name, min, max, count });
+            return error.DiagnosticReported;
+        }
+    }
     std.debug.assert(args_obj != null);
     for (0..@intCast(c.PyList_Size(args_obj))) |i| {
         const arg_obj = c.PyList_GetItem(args_obj, @intCast(i));
@@ -2489,13 +2606,23 @@ fn walkMethodCall(
         try arguments.append(alloc, arg);
     }
 
-    return emitResolvedCall(method, &arguments, ir_builder, alloc);
+    return emitResolvedCall(method, &arguments, type_args, ir_builder, alloc);
 }
 
 // Subscript(value=Name(id='MiniTorch', ctx=Load()), slice=Name(id='int', ctx=Load()), ctx=Load())
-fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator) anyerror!TypedOperand {
+fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, expected_type: ?TypeInfo, alloc: std.mem.Allocator) anyerror!TypedOperand {
     const value = PyObject.GetAttrString(func, "value");
     std.debug.assert(value != null);
+
+    const slice_obj = PyObject.GetAttrString(func, "slice");
+    std.debug.assert(slice_obj != null);
+
+    const type_args = try parseTypeArgs(slice_obj, ir_builder, alloc);
+    defer alloc.free(type_args);
+
+    if (std.mem.eql(u8, getPyType(value), "Attribute")) {
+        return walkMethodCall(stmt, value, ir_builder, expected_type, type_args, alloc);
+    }
 
     if (!std.mem.eql(u8, getPyType(value), "Name")) {
         return error.UnsupportedGenericCall;
@@ -2507,23 +2634,10 @@ fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, all
     const name = std.mem.span(raw_name);
 
     const class = ir_builder.findClass(name) orelse {
-        diagnostics.report(func, ir_builder.current_file, "cannot find method '{s}'", .{name});
-        return error.DiagnosticReported;
+        return try walkNamedCall(stmt, value, ir_builder, expected_type, type_args, alloc);
     };
 
-    const slice_obj = PyObject.GetAttrString(func, "slice");
-    std.debug.assert(slice_obj != null);
-
-    var type_args: ArrayList(TypeId) = .empty;
-    defer type_args.deinit(alloc);
-
-    const type_id = try parseTypeAnnotation(slice_obj, ir_builder, alloc);
-    try type_args.append(
-        alloc,
-        try ir_builder.program.type_store.intern(type_id, alloc),
-    );
-
-    if (type_args.items.len != class.kind.record.type_params.len) {
+    if (type_args.len != class.kind.record.type_params.len) {
         return error.InvalidTypeArgumentCount;
     }
 
@@ -2547,7 +2661,7 @@ fn walkGenericCall(stmt: *PyObject, func: *PyObject, ir_builder: *IrBuilder, all
         .operand = ir_builder.nextTemp(),
         .type = try ir_builder.program.type_store.intern(.{ .instance = .{
             .class_id = class.id,
-            .args = type_args.items,
+            .args = type_args,
         } }, alloc),
     };
 
@@ -3042,6 +3156,7 @@ fn walkFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, allo
 fn emitResolvedCall(
     function: *const Function,
     arguments: *ArrayList(TypedOperand),
+    type_args: []const TypeId,
     ir_builder: *IrBuilder,
     alloc: std.mem.Allocator,
 ) !TypedOperand {
@@ -3074,12 +3189,23 @@ fn emitResolvedCall(
             .type = try ir_builder.program.type_store.intern(.none, alloc),
         };
     }
-    const return_type = try inferReturnType(&ir_builder.program, function, arguments.items, alloc);
+    var bindings: TypeBindings = .init(alloc);
+    defer bindings.deinit(alloc);
+
+    if (type_args.len != 0) {
+        for (function.type_params, type_args) |param, arg| {
+            const t = ir_builder.program.type_store.get(arg);
+            try bindings.put(param.id, try t.clone(alloc));
+        }
+    }
+
+    const return_type = try bindings.inferReturnType(&ir_builder.program, function, arguments.items, alloc);
     defer return_type.deinit(alloc);
     return emitDirectCall(
         function.label,
         if (return_type == .none) null else return_type,
         arguments,
+        type_args,
         ir_builder,
         alloc,
     );
@@ -3089,6 +3215,7 @@ fn emitDirectCall(
     label: []const u8,
     return_type: ?TypeInfo,
     arguments: *ArrayList(TypedOperand),
+    type_args: []const TypeId,
     ir_builder: *IrBuilder,
     alloc: std.mem.Allocator,
 ) !TypedOperand {
@@ -3103,6 +3230,7 @@ fn emitDirectCall(
         .callee = .{ .direct = try alloc.dupe(u8, label) },
         .dst = maybe_dst,
         .args = try arguments.toOwnedSlice(alloc),
+        .type_args = try alloc.dupe(TypeId, type_args),
     } } }, alloc);
 
     if (maybe_dst) |dst| return try dst.clone(alloc);
@@ -3169,7 +3297,6 @@ fn getBinOp(expr: *PyObject) !BinOp {
     if (std.mem.eql(u8, name, "RShift")) return .rshift;
     if (std.mem.eql(u8, name, "MatMult")) return .matmul;
     if (std.mem.eql(u8, name, "Pow")) return .pow;
-    if (std.mem.eql(u8, name, "Pow")) return .pow;
 
     std.debug.panic("unsupported binop: {s}", .{name});
     return error.NotFound;
@@ -3181,6 +3308,7 @@ fn getUnaryOp(expr: *PyObject) !UnaryOp {
     const name = getPyType(op_obj);
 
     if (std.mem.eql(u8, name, "USub")) return .neg;
+    if (std.mem.eql(u8, name, "Not")) return .logical_not;
 
     std.debug.panic("unsupported unaryop: {s}", .{name});
     return error.NotFound;
@@ -3236,11 +3364,14 @@ fn getBuiltinCall(name: []const u8) ?BuiltinCall {
     if (std.mem.eql(u8, name, "openat")) return .OpenAt;
     if (std.mem.eql(u8, name, "read")) return .Read;
     if (std.mem.eql(u8, name, "close")) return .Close;
+    if (std.mem.eql(u8, name, "lseek")) return .LSeek;
     if (std.mem.eql(u8, name, "len")) return .Len;
     if (std.mem.eql(u8, name, "int")) return .Int;
     if (std.mem.eql(u8, name, "i32")) return .I32;
     if (std.mem.eql(u8, name, "float")) return .Float;
     if (std.mem.eql(u8, name, "f32")) return .F32;
+    if (std.mem.eql(u8, name, "f16")) return .F16;
+    if (std.mem.eql(u8, name, "bf16")) return .BF16;
     if (std.mem.eql(u8, name, "char")) return .Char;
     if (std.mem.eql(u8, name, "global_id")) return .GlobalIdx;
     if (std.mem.eql(u8, name, "local_id")) return .LocalIdx;

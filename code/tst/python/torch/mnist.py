@@ -1,13 +1,13 @@
 # https://github.com/tinygrad/tinygrad/blob/master/examples/beautiful_mnist.py
 srand(42)
 batch_size: i32 = 8
-learning_rate: f32 = 0.01
+learning_rate: bf16 = 0.01
 
-def xavier_normal(f_in: i32, f_out: i32) -> Tensor[f32]:
+def xavier_normal[T](f_in: i32, f_out: i32) -> Tensor[T]:
     shape = (f_out, f_in)
     std: f32 = f32(sqrt(2.0 / float(f_in + f_out)))
-    sample = Tensor.randn(shape)
-    scale = Tensor.fill(shape, std)
+    sample = Tensor.randn[T](shape)
+    scale = Tensor.fill(shape, T(std))
     return sample * scale
 
 def print_accuracy(step: i32, correct: i32, runs: i32) -> None:
@@ -20,12 +20,12 @@ def print_accuracy(step: i32, correct: i32, runs: i32) -> None:
 
 # batch size 1
 # data = xavier_normal(16, 1)
-weight1 = xavier_normal(784, 64)
-bias1 = Tensor.fill((1, 64), f32(0))
+weight1 = xavier_normal[bf16](784, 64)
+bias1 = Tensor.fill((1, 64), bf16(f32(0)))
 # 16 -> 64
 layer1 = Linear(weight1, bias1)
-weight2 = xavier_normal(64, 10)
-bias2 = Tensor.fill((1,10), f32(0))
+weight2 = xavier_normal[bf16](64, 10)
+bias2 = Tensor.fill((1,10), bf16(f32(0)))
 # 64 -> 10
 layer2 = Linear(weight2, bias2)
 # softmax
@@ -36,8 +36,8 @@ optimizer = SGD([weight1, bias1, weight2, bias2], learning_rate)
 report_every: i32 = 6400
 report_batches: i32 = (report_every + batch_size - 1) // batch_size
 
-dataset = MNIST("data/mnist/train-images-idx3-ubyte", "data/mnist/train-labels-idx1-ubyte", batch_size)
-seed = Tensor.fill((1,1), f32(1) / f32(batch_size))
+dataset = MNIST[bf16]("data/mnist/train-images-idx3-ubyte", "data/mnist/train-labels-idx1-ubyte", batch_size)
+seed = Tensor.fill((1,1), bf16(f32(1) / f32(batch_size)))
 
 runs = 60_000
 correct = 0

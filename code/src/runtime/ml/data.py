@@ -117,11 +117,11 @@ class TensorData[T]:
         return TensorData(data, shape)
 
     @staticmethod
-    def randn(shape: tuple[i32, i32]) -> TensorData[f32]:
+    def randn[T](shape: tuple[i32, i32]) -> TensorData[T]:
         count: int = shape[0] * shape[1]
-        data: array[f32] = array_empty(count)
+        data: array[T] = array_empty(count)
         for i in range(count):
-            data[i] = randn()
+            data[i] = T(randn())
         return TensorData(data, shape)
 
     def __add__(self, other: TensorData[T]) -> TensorData[T]:

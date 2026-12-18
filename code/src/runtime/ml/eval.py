@@ -22,8 +22,8 @@ def execute[T](plan: KernelPlan[T]) -> TensorData[T]:
         c = evaluate(cast(Uop[T], plan.inputs[2]))
         return a.sub_mul(b, c)
     if plan.kind == KernelKind.WHERE_GT:
-            a = evaluate(cast(Uop[f32], plan.inputs[0]))
-            b = evaluate(cast(Uop[f32], plan.inputs[1]))
+            a = evaluate(cast(Uop[T], plan.inputs[0]))
+            b = evaluate(cast(Uop[T], plan.inputs[1]))
             x = evaluate(cast(Uop[T], plan.inputs[2]))
             y = evaluate(cast(Uop[T], plan.inputs[3]))
             return TensorData.where_gt(a, b, x, y)

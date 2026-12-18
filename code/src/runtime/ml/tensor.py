@@ -26,9 +26,9 @@ class Tensor[T]:
         return Tensor._init(Uop.fill(shape, value))
 
     @staticmethod
-    def randn(shape: tuple[i32, i32]) -> Tensor[f32]:
-        data = TensorData.randn(shape)
-        uop: Uop[f32] = Uop.from_data(data)
+    def randn[T](shape: tuple[i32, i32]) -> Tensor[T]:
+        data = TensorData.randn[T](shape)
+        uop: Uop[T] = Uop.from_data(data)
         return Tensor._init(uop)
 
     def assign(self, value: Tensor[T]) -> Tensor[T]:

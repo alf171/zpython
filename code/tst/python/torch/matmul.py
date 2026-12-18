@@ -2,8 +2,8 @@ from ml.eval import evaluate
 srand(42)
 
 # f32 matmul
-A = Tensor.randn((1024, 1024))
-B = Tensor.randn((1024, 1024))
+A = Tensor.randn[bf16]((1024, 1024))
+B = Tensor.randn[bf16]((1024, 1024))
 C = A @ B
 D = A.tile_matmul(B)
 

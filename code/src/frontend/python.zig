@@ -29,6 +29,7 @@ pub const SubscriberTypes = union(enum) {
     callable,
     instance: ClassId,
     lds_ptr,
+    meta_type,
 };
 
 pub const StmtKind = enum {
@@ -46,6 +47,7 @@ pub const StmtKind = enum {
     AugAssign,
     ClassDef,
     Continue,
+    Break,
     Unknown,
 };
 
@@ -72,6 +74,7 @@ pub fn getStmtKind(stmt: *PyObject) StmtKind {
     if (std.mem.eql(u8, name, "AugAssign")) return .AugAssign;
     if (std.mem.eql(u8, name, "ClassDef")) return .ClassDef;
     if (std.mem.eql(u8, name, "Continue")) return .Continue;
+    if (std.mem.eql(u8, name, "Break")) return .Break;
     return .Unknown;
 }
 
@@ -442,6 +445,8 @@ pub fn parseTypeAnnotation(
         if (std.mem.eql(u8, annotation_name, "bool")) return .bool;
         if (std.mem.eql(u8, annotation_name, "float")) return .f64;
         if (std.mem.eql(u8, annotation_name, "f32")) return .f32;
+        if (std.mem.eql(u8, annotation_name, "f16")) return .f16;
+        if (std.mem.eql(u8, annotation_name, "bf16")) return .bf16;
         if (std.mem.eql(u8, annotation_name, "char")) return .char;
         if (ir_builder.getActiveParmType(annotation_name)) |param_type| {
             return .{ .type_variable = param_type.id };
@@ -569,6 +574,11 @@ pub fn parseTypeAnnotation(
                 const elem_id = try ir_builder.program.type_store.intern(elem_type, alloc);
                 return .{ .lds_ptr = elem_id };
             },
+            .meta_type => {
+                const elem_type = try parseTypeAnnotation(slice_obj, ir_builder, alloc);
+                const elem_id = try ir_builder.program.type_store.intern(elem_type, alloc);
+                return .{ .meta_type = elem_id };
+            },
         }
     } else if (std.mem.eql(u8, kind, "Constant")) {
         const value_obj = c.PyObject_GetAttrString(annotation, "value");
@@ -606,6 +616,25 @@ pub fn parseTypeAnnotation(
     return error.NotImpl;
 }
 
+pub fn parseTypeArgs(
+    slice: *PyObject,
+    ir_builder: *IrBuilder,
+    alloc: std.mem.Allocator,
+) ![]TypeId {
+    var args: ArrayList(TypeId) = .empty;
+    errdefer args.deinit(alloc);
+
+    if (std.mem.eql(u8, getPyType(slice), "Tuple")) {
+        return error.NotImpl;
+    } else {
+        const t = try parseTypeAnnotation(slice, ir_builder, alloc);
+        defer t.deinit(alloc);
+        try args.append(alloc, try ir_builder.program.type_store.intern(t, alloc));
+    }
+
+    return try args.toOwnedSlice(alloc);
+}
+
 pub fn getSubscriberType(annotation: *PyObject, irBuilder: *IrBuilder) !SubscriberTypes {
     const value_obj = c.PyObject_GetAttrString(annotation, "value");
     std.debug.assert(value_obj != null);
@@ -616,6 +645,7 @@ pub fn getSubscriberType(annotation: *PyObject, irBuilder: *IrBuilder) !Subscrib
     if (std.mem.eql(u8, name, "tuple")) return .tuple;
     if (std.mem.eql(u8, name, "Callable")) return .callable;
     if (std.mem.eql(u8, name, "lds_ptr")) return .lds_ptr;
+    if (std.mem.eql(u8, name, "type")) return .meta_type;
     if (irBuilder.findClass(name)) |class| {
         return .{ .instance = class.id };
     }

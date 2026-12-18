@@ -108,7 +108,11 @@ pub fn emitKernel(
                     if (dst.count == 2) {
                         try out.print(alloc, "\tv_mov_b32_e32 v{d}, 0\n", .{dst.base + 1});
                     }
-                    lds_bytes += wa.byte_count;
+                    const bytes = switch (wa.byte_count) {
+                        .constant => |c| try c.valueAsIntImm(),
+                        .top => return error.InvalidLdsSize,
+                    };
+                    lds_bytes += @intCast(bytes);
                 },
                 .lir => |lir| switch (lir) {
                     .function_return => |fr| {
@@ -120,10 +124,11 @@ pub fn emitKernel(
                         if (dst.reg_type != .vgpr) return error.InvalidGpuRegisterClass;
                         switch (m.src) {
                             .constant => |c| switch (c) {
-                                .i64, .f64 => {
+                                .i64, .f64, .bf16 => {
                                     const bits: u64 = switch (c) {
                                         .i64 => |i| @bitCast(i),
                                         .f64 => |f| @bitCast(f),
+                                        .bf16 => |bits| bits,
                                         else => unreachable,
                                     };
                                     const low: u32 = @truncate(bits);
@@ -308,6 +313,7 @@ pub fn emitKernel(
                             switch (src_type) {
                                 .i64, .f64 => try out.print(alloc, "\tds_store_b64 v{d}, v[{d}:{d}]\n", .{ addr.base, src.base, src.base + 1 }),
                                 .i32, .f32 => try out.print(alloc, "\tds_store_b32 v{d}, v{d}\n", .{ addr.base, src.base }),
+                                .f16, .bf16 => try out.print(alloc, "\tds_store_b16 v{d}, v{d}\n", .{ addr.base, src.base }),
                                 else => unreachable,
                             }
                             continue;
@@ -328,6 +334,14 @@ pub fn emitKernel(
                                     },
                                     .i32, .f32 => {
                                         try out.print(alloc, "\tglobal_store_b32 v{d}, v{d}, s[{d}:{d}]\n", .{
+                                            offset.base,
+                                            src.base,
+                                            base.base,
+                                            base.base + 1,
+                                        });
+                                    },
+                                    .f16, .bf16 => {
+                                        try out.print(alloc, "\tglobal_store_b16 v{d}, v{d}, s[{d}:{d}]\n", .{
                                             offset.base,
                                             src.base,
                                             base.base,
@@ -382,6 +396,13 @@ pub fn emitKernel(
                                             src.base,
                                         });
                                     },
+                                    .f16, .bf16 => {
+                                        try out.print(alloc, "\tglobal_store_b16 v[{d}:{d}], v{d}, off\n", .{
+                                            address.base,
+                                            address.base + 1,
+                                            src.base,
+                                        });
+                                    },
                                     .bool => {
                                         try out.print(alloc, "\tglobal_store_b8 v[{d}:{d}], v{d}, off\n", .{
                                             address.base,
@@ -428,6 +449,7 @@ pub fn emitKernel(
                             switch (dst_type) {
                                 .i64, .f64 => try out.print(alloc, "\tds_load_b64 v[{d}:{d}], v{d}\n", .{ dst.base, dst.base + 1, addr.base }),
                                 .i32, .f32 => try out.print(alloc, "\tds_load_b32 v{d}, v{d}\n", .{ dst.base, addr.base }),
+                                .f16, .bf16 => try out.print(alloc, "\tds_load_u16 v{d}, v{d}\n", .{ dst.base, addr.base }),
                                 else => unreachable,
                             }
                             continue;
@@ -450,6 +472,10 @@ pub fn emitKernel(
                                     .i32, .f32 => {
                                         std.debug.assert(dst.count == 1);
                                         try out.print(alloc, "\tglobal_load_b32 v{d}, v[{d}:{d}], off\n", .{ dst.base, address.base, address.base + 1 });
+                                    },
+                                    .f16, .bf16 => {
+                                        std.debug.assert(dst.count == 1);
+                                        try out.print(alloc, "\tglobal_load_u16 v{d}, v[{d}:{d}], off\n", .{ dst.base, address.base, address.base + 1 });
                                     },
                                     .bool => {
                                         std.debug.assert(dst.count == 1);
@@ -476,6 +502,16 @@ pub fn emitKernel(
                                         std.debug.assert(dst.count == 1);
                                         std.debug.assert(src.count == 2);
                                         try out.print(alloc, "\tglobal_load_b32 v{d}, v{d}, s[{d}:{d}]\n", .{
+                                            dst.base,
+                                            offset.base,
+                                            src.base,
+                                            src.base + 1,
+                                        });
+                                    },
+                                    .f16, .bf16 => {
+                                        std.debug.assert(dst.count == 1);
+                                        std.debug.assert(src.count == 2);
+                                        try out.print(alloc, "\tglobal_load_u16 v{d}, v{d}, s[{d}:{d}]\n", .{
                                             dst.base,
                                             offset.base,
                                             src.base,
@@ -568,6 +604,11 @@ pub fn emitKernel(
                                     .f32 => {
                                         try out.print(alloc, "\tv_exp_f32 v{d}, v{d}\n", .{ dst.base, src.base });
                                     },
+                                    .bf16 => {
+                                        try out.print(alloc, "\tv_lshlrev_b32 v{d}, 16, v{d}\n", .{ dst.base, src.base });
+                                        try out.print(alloc, "\tv_exp_f32 v{d}, v{d}\n", .{ dst.base, dst.base });
+                                        try out.print(alloc, "\tv_lshrrev_b32 v{d}, 16, v{d}\n", .{ dst.base, dst.base });
+                                    },
                                     // exp2(0) => 0, exp2(1) => 1
                                     .bool, .i32 => {
                                         std.debug.print("swallowing exception from exp(bool, i32)\n", .{});
@@ -582,6 +623,14 @@ pub fn emitKernel(
                                 switch (src_type) {
                                     .f32 => {
                                         try out.print(alloc, "\tv_sqrt_f32 v{d}, v{d}\n", .{ dst.base, src.base });
+                                    },
+                                    .bf16 => {
+                                        try out.print(alloc, "\tv_lshlrev_b32 v{d}, 16, v{d}\n", .{ dst.base, src.base });
+                                        try out.print(alloc, "\tv_sqrt_f16 v{d}, v{d}\n", .{ dst.base, dst.base });
+                                        try out.print(alloc, "\tv_lshrrev_b32 v{d}, 16, v{d}\n", .{ dst.base, dst.base });
+                                    },
+                                    .f16 => {
+                                        try out.print(alloc, "\tv_sqrt_f16 v{d}, v{d}\n", .{ dst.base, src.base });
                                     },
                                     // sqrt(0) => 0, sqrt(1) => 1
                                     .bool => {
@@ -603,6 +652,69 @@ pub fn emitKernel(
                             else => |e| {
                                 std.debug.print("cant handle {s}\n", .{@tagName(e)});
                                 return error.NotImpl;
+                            },
+                        }
+                    },
+                    .cast => |c| {
+                        const dst = try abi.regFor(c.dst.operand);
+                        const src = try abi.regFor(c.src.operand);
+                        const dst_type = type_store.get(c.dst.type);
+                        const src_type = type_store.get(c.src.type);
+                        // type a -> type b
+                        switch (src_type) {
+                            .i32, .bool => switch (dst_type) {
+                                .f32 => {
+                                    try out.print(alloc, "\tv_cvt_f32_i32 v{d}, v{d}\n", .{ dst.base, src.base });
+                                },
+                                else => {
+                                    std.debug.print("unsupported cast: {s} -> {s}\n", .{
+                                        @tagName(src_type),
+                                        @tagName(dst_type),
+                                    });
+                                    return error.UnsupportedCast;
+                                },
+                            },
+                            .f32 => switch (dst_type) {
+                                .bf16 => {
+                                    const tmp = try abi.scratchReg(0, 1, .vgpr);
+                                    try out.print(alloc, "\tv_bfe_u32 v{d}, v{d}, 16, 1\n", .{ tmp.base, src.base });
+                                    // 32767 is a rounding trick
+                                    try out.print(alloc, "\tv_add3_u32 v{d}, v{d}, v{d}, 32767\n", .{ tmp.base, src.base, tmp.base });
+                                    try out.print(alloc, "\tv_lshrrev_b32 v{d}, 16, v{d}\n", .{ dst.base, tmp.base });
+                                },
+                                .i32 => {
+                                    try out.print(alloc, "\tv_cvt_i32_f32 v{d}, v{d}\n", .{ dst.base, src.base });
+                                },
+                                .bool => {
+                                    try out.print(alloc, "\tv_cmp_neq_f32 vcc_lo, 0, v{d}\n", .{src.base});
+                                    try out.print(alloc, "\tv_cndmask_b32 v{d}, 0, 1, vcc_lo\n", .{dst.base});
+                                },
+                                else => {
+                                    std.debug.print("unsupported cast: {s} -> {s}\n", .{
+                                        @tagName(src_type),
+                                        @tagName(dst_type),
+                                    });
+                                    return error.UnsupportedCast;
+                                },
+                            },
+                            .bf16 => switch (dst_type) {
+                                .f32 => {
+                                    try out.print(alloc, "\tv_lshlrev_b32 v{d}, 16, v{d}\n", .{ dst.base, src.base });
+                                },
+                                else => {
+                                    std.debug.print("unsupported cast: {s} -> {s}\n", .{
+                                        @tagName(src_type),
+                                        @tagName(dst_type),
+                                    });
+                                    return error.UnsupportedCast;
+                                },
+                            },
+                            else => {
+                                std.debug.print("unsupported cast: {s} -> {s}\n", .{
+                                    @tagName(src_type),
+                                    @tagName(dst_type),
+                                });
+                                return error.UnsupportedCast;
                             },
                         }
                     },

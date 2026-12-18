@@ -8,8 +8,8 @@ const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 const TypeInfo = @import("common").types.TypeInfo;
 const TypeId = @import("common").types.TypeId;
+const TypeStore = @import("common").types.TypeStore;
 const ValueRef = @import("common").ir.ValueRef;
-const GpuListField = @import("common").gpu.GpuListField;
 
 const GpuArgField = struct {
     offset: usize,
@@ -60,6 +60,35 @@ fn rewriteFunction(
         errdefer new_instructions.deinit(alloc);
 
         for (block.instructions.items) |*instruction| {
+            if (function.kind == .gpu_kernel and instruction.* == .lir) {
+                const result: ?*TypedOperand = switch (instruction.lir) {
+                    .binop => |*b| blk: {
+                        try prompteToBf16(&b.lhs, function, &program.type_store, &new_instructions, alloc);
+                        try prompteToBf16(&b.rhs, function, &program.type_store, &new_instructions, alloc);
+                        break :blk &b.dst;
+                    },
+                    .unaryop => |*u| blk: {
+                        try prompteToBf16(&u.src, function, &program.type_store, &new_instructions, alloc);
+                        break :blk &u.dst;
+                    },
+                    else => null,
+                };
+                if (result) |dst| {
+                    if (program.type_store.get(dst.type) == .bf16) {
+                        const original = dst.*;
+                        dst.* = .{
+                            .operand = function.nextTemp(),
+                            .type = try program.type_store.intern(.f32, alloc),
+                        };
+                        try new_instructions.append(alloc, instruction.*);
+                        try new_instructions.append(alloc, .{ .lir = .{ .cast = .{
+                            .dst = original,
+                            .src = dst.*,
+                        } } });
+                        continue;
+                    }
+                }
+            }
             switch (instruction.*) {
                 .gpu_launch => |gl| {
                     // emit: gpu_launch(arg_slots, arg_count, work_items, kernel_name, workgroup_size)
@@ -303,6 +332,21 @@ fn rewriteFunction(
         block.instructions.deinit(alloc);
         block.instructions = new_instructions;
     }
+}
+
+fn prompteToBf16(src: *TypedOperand, function: *Function, type_store: *TypeStore, instruction: *ArrayList(Instruction), alloc: std.mem.Allocator) !void {
+    if (type_store.get(src.type) != .bf16) {
+        return;
+    }
+    const dst: TypedOperand = .{
+        .operand = function.nextTemp(),
+        .type = try type_store.intern(.f32, alloc),
+    };
+    try instruction.append(alloc, .{ .lir = .{ .cast = .{
+        .dst = dst,
+        .src = src.*,
+    } } });
+    src.* = dst;
 }
 
 fn buildGpuArgLayout(type_info: TypeInfo, program: *Program, alloc: std.mem.Allocator) !GpuArgLayout {

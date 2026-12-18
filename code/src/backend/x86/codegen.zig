@@ -91,7 +91,18 @@ fn emitFunction(
                                     try out.print(alloc, "\tmovl ${d}, %{s}\n", .{ bits, reg32(gp_scratch_reg) });
                                     try out.print(alloc, "\tmovd %{s}, %{s}\n", .{ reg32(gp_scratch_reg), dst });
                                 },
+                                .f16 => |f| {
+                                    const bits: u16 = @bitCast(f);
+                                    try out.print(alloc, "\tmovl ${d}, %{s}\n", .{ bits, reg32(dst) });
+                                },
+                                .bf16 => |bits| {
+                                    try out.print(alloc, "\tmovl ${d}, %{s}\n", .{ bits, reg32(dst) });
+                                },
                                 .none => try out.print(alloc, "\tmovq $0, %{s}\n", .{dst}),
+                                // else => |e| {
+                                //     std.debug.print("cant handle {s}\n", .{@tagName(e)});
+                                //     return error.NotImpl;
+                                // },
                             }
                         },
                         .top => |src_top| {
@@ -162,6 +173,9 @@ fn emitFunction(
                                 },
                                 .f32 => {
                                     try out.print(alloc, "\tmovss %{s}, (%{s},%{s})\n", .{ src, dst, offset });
+                                },
+                                .f16, .bf16 => {
+                                    try out.print(alloc, "\tmovw %{s}, (%{s},%{s})\n", .{ reg16(src), dst, offset });
                                 },
                                 .i32 => {
                                     try out.print(alloc, "\tmovl %{s}, (%{s},%{s})\n", .{ reg32(src), dst, offset });
@@ -387,6 +401,20 @@ fn emitFunction(
                                 unreachable;
                             },
                         },
+                        .logical_not => {
+                            switch (type_store.get(u.src.type)) {
+                                .bool => {
+                                    // src & src tells us if src == 0
+                                    try out.print(alloc, "\ttestb %{s}, %{s}\n", .{ reg8(src), reg8(src) });
+                                    try out.print(alloc, "\tsete %{s}\n", .{reg8(dst)});
+                                    try out.print(alloc, "\tmovzbq %{s}, %{s}\n", .{ reg8(dst), dst });
+                                },
+                                else => |e| {
+                                    std.debug.print("cant handle {s}\n", .{@tagName(e)});
+                                    return error.NotImpl;
+                                },
+                            }
+                        },
                         else => |e| {
                             std.debug.print("cant handle {s}\n", .{@tagName(e)});
                             return error.NotImpl;
@@ -459,7 +487,31 @@ fn emitFunction(
                             .f64 => {
                                 try out.print(alloc, "\tcvtss2sd %{s}, %{s}\n", .{ src, dst });
                             },
+                            .bf16 => {
+                                try out.print(alloc, "\tmovd %{s}, %{s}\n", .{ src, reg32(dst) });
+                                try out.print(alloc, "\tshrl $16, %{s}\n", .{reg32(dst)});
+                            },
                             else => {
+                                std.debug.print(
+                                    "unsupported cast: {s} -> {s}\n",
+                                    .{ @tagName(src_type), @tagName(dst_type) },
+                                );
+                                return error.UnsupportedCast;
+                            },
+                        },
+                        .bf16 => switch (dst_type) {
+                            .f64, .f32 => {
+                                try out.print(alloc, "\tmovd %{s}, %{s}\n", .{ reg32(src), dst });
+                                try out.print(alloc, "\tpslld $16, %{s}\n", .{dst});
+                                if (dst_type == .f64) {
+                                    try out.print(alloc, "\tcvtss2sd %{s}, %{s}\n", .{ dst, dst });
+                                }
+                            },
+                            else => {
+                                std.debug.print(
+                                    "unsupported cast: {s} -> {s}\n",
+                                    .{ @tagName(src_type), @tagName(dst_type) },
+                                );
                                 return error.UnsupportedCast;
                             },
                         },
@@ -509,6 +561,9 @@ fn emitFunction(
                                 },
                                 .f32 => {
                                     try out.print(alloc, "\tmovss (%{s},%{s}), %{s}\n", .{ offset, src, dst });
+                                },
+                                .f16, .bf16 => {
+                                    try out.print(alloc, "\tmovzwq (%{s},%{s}), %{s}\n", .{ offset, src, dst });
                                 },
                                 // HACK: union shouldnt be here
                                 .i64, .array, .instance, .@"union", .tuple => {
@@ -857,6 +912,24 @@ fn reg32(reg: []const u8) []const u8 {
     if (std.mem.eql(u8, reg, "r13")) return "r13d";
     if (std.mem.eql(u8, reg, "r14")) return "r14d";
     if (std.mem.eql(u8, reg, "r15")) return "r15d";
+    unreachable;
+}
+
+fn reg16(reg: []const u8) []const u8 {
+    if (std.mem.eql(u8, reg, "rsi")) return "si";
+    if (std.mem.eql(u8, reg, "rdi")) return "di";
+    if (std.mem.eql(u8, reg, "rdx")) return "dx";
+    if (std.mem.eql(u8, reg, "rcx")) return "cx";
+    if (std.mem.eql(u8, reg, "rax")) return "ax";
+    if (std.mem.eql(u8, reg, "rbx")) return "bx";
+    if (std.mem.eql(u8, reg, "r8")) return "r8w";
+    if (std.mem.eql(u8, reg, "r9")) return "r9w";
+    if (std.mem.eql(u8, reg, "r10")) return "r10w";
+    if (std.mem.eql(u8, reg, "r11")) return "r11w";
+    if (std.mem.eql(u8, reg, "r12")) return "r12w";
+    if (std.mem.eql(u8, reg, "r13")) return "r13w";
+    if (std.mem.eql(u8, reg, "r14")) return "r14w";
+    if (std.mem.eql(u8, reg, "r15")) return "r15w";
     unreachable;
 }
 

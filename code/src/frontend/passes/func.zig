@@ -126,6 +126,7 @@ fn rewriteFunction(
                             .dst = if (fc.dst) |dst| try dst.clone(alloc) else null,
                             .args = new_args,
                             .callee = try fc.callee.clone(alloc),
+                            .type_args = try alloc.dupe(TypeId, fc.type_args),
                         } } });
                         instruction.deinit(alloc);
                     },

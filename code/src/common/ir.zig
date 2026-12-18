@@ -143,6 +143,7 @@ pub const BinOp = enum {
 
 pub const UnaryOp = enum {
     neg,
+    logical_not,
     sqrt,
     exp2,
 
@@ -160,6 +161,9 @@ pub const ConstValue = union(enum) {
     bool: bool,
     f64: f64,
     f32: f32,
+    f16: f16,
+    /// consider a dedicated type in future
+    bf16: u16,
     char: u8,
     none,
 
@@ -167,7 +171,7 @@ pub const ConstValue = union(enum) {
         switch (self) {
             .i64, .i32 => |i| std.debug.print("{d}", .{i}),
             .bool => |b| std.debug.print("{}", .{b}),
-            .f64, .f32 => |f| std.debug.print("{}", .{f}),
+            .f64, .f32, .f16, .bf16 => |f| std.debug.print("{}", .{f}),
             .char => |c| std.debug.print("{}", .{c}),
             .none => std.debug.print("none", .{}),
         }
@@ -189,6 +193,8 @@ pub const ConstValue = union(enum) {
             .bool => .bool,
             .f64 => .f64,
             .f32 => .f32,
+            .f16 => .f16,
+            .bf16 => .bf16,
             .char => .char,
             .none => .none,
         };
@@ -200,7 +206,7 @@ pub const ConstValue = union(enum) {
             .i32 => |v| @intCast(v),
             .bool => |v| @intFromBool(v),
             .char => |v| @intCast(v),
-            .f64, .f32, .none => return error.BadState,
+            .f64, .f32, .f16, .bf16, .none => return error.BadState,
         };
     }
 
@@ -210,6 +216,8 @@ pub const ConstValue = union(enum) {
             .i32 => |i| i == 0,
             .f64 => |f| f == 0.0,
             .f32 => |f| f == 0.0,
+            .f16 => |f| f == 0.0,
+            .bf16 => |f| f == 0.0,
             .bool => |b| !b,
             .char => |c| c == 0,
             .none => false,
@@ -221,6 +229,8 @@ pub const ConstValue = union(enum) {
             .i32 => |i| i == 1,
             .f64 => |f| f == 1.0,
             .f32 => |f| f == 1.0,
+            .f16 => |f| f == 1.0,
+            .bf16 => |f| f == 0x3F80,
             .bool => |b| b,
             .char => |c| c == 1,
             .none => false,
@@ -236,6 +246,12 @@ pub const ConstValue = union(enum) {
                 .i32 => .{ .i32 = @intCast(value) },
                 .f64 => .{ .f64 = @floatFromInt(value) },
                 .f32 => .{ .f32 = @floatFromInt(value) },
+                .f16 => .{ .f16 = @floatFromInt(value) },
+                .bf16 => blk: {
+                    const f: f32 = @floatFromInt(value);
+                    const bits: u32 = @bitCast(f);
+                    break :blk .{ .bf16 = @truncate(bits >> 16) };
+                },
                 .bool => .{ .bool = value != 0 },
                 else => {
                     const lhs = try self.toType().toString(type_store, alloc);
@@ -249,6 +265,12 @@ pub const ConstValue = union(enum) {
             .f64 => |value| switch (t) {
                 .f64 => self,
                 .f32 => .{ .f32 = @floatCast(value) },
+                .f16 => .{ .f16 = @floatCast(value) },
+                .bf16 => blk: {
+                    const f: f32 = @floatCast(value);
+                    const bits: u32 = @bitCast(f);
+                    break :blk .{ .bf16 = @truncate(bits >> 16) };
+                },
                 else => return error.InvalidConstantCohersion,
             },
             else => return self,

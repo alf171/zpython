@@ -76,6 +76,8 @@ pub const TypeInfo = union(enum) {
     i32,
     f64,
     f32,
+    f16,
+    bf16,
     bool,
     char,
     /// size is stored in runtime header
@@ -94,7 +96,10 @@ pub const TypeInfo = union(enum) {
     },
     instance: ClassInstance,
     @"enum": ClassId,
+    /// placeholder for a type resolved during specialization
     type_variable: TypeVarId,
+    /// use a type as a value
+    meta_type: TypeId,
     module: ModuleId,
     @"union": struct {
         members: []const TypeId,
@@ -204,6 +209,7 @@ pub const TypeInfo = union(enum) {
             // use double for now
             .@"enum" => 8,
             .i32, .f32 => 4,
+            .f16, .bf16 => 2,
             .bool, .char => 1,
             .none => 0,
             .@"union" => |u| {
@@ -309,6 +315,21 @@ pub const TypeInfo = union(enum) {
                     return;
                 }
                 try bindings.put(tv, try expected.clone(alloc));
+            },
+            .meta_type => |id| switch (expected) {
+                .meta_type => |eid| {
+                    const inner = program.type_store.get(id);
+                    const e_inner = program.type_store.get(eid);
+                    try inner.unify(e_inner, bindings, program, alloc);
+                },
+                else => {
+                    const lhs = try self.toDisplayName(program, alloc);
+                    defer alloc.free(lhs);
+                    const rhs = try expected.toDisplayName(program, alloc);
+                    defer alloc.free(rhs);
+                    std.debug.print("cant unify {s} with {s}\n", .{ lhs, rhs });
+                    return error.TypeMistmatch;
+                },
             },
             .array => |a_id| switch (expected) {
                 .array => |expected_aid| {
@@ -505,7 +526,7 @@ pub const TypeInfo = union(enum) {
     pub fn containsGenericVariable(self: @This(), wanted: ?TypeVarId, store: TypeStore) bool {
         return switch (self) {
             .type_variable => |found| if (wanted) |w| found == w else true,
-            .array => |id| store.get(id).containsGenericVariable(wanted, store),
+            .array, .meta_type => |id| store.get(id).containsGenericVariable(wanted, store),
             .tuple => |elem_ids| {
                 for (elem_ids) |elem_id| {
                     const elem = store.get(elem_id);
@@ -513,7 +534,7 @@ pub const TypeInfo = union(enum) {
                 }
                 return false;
             },
-            .i64, .i32, .f64, .f32, .char, .bool, .@"enum", .none, .any => false,
+            .i64, .i32, .f64, .f32, .f16, .bf16, .char, .bool, .@"enum", .none, .any => false,
             .callable => |c| {
                 for (c.params) |param_id| {
                     const param = store.get(param_id);
@@ -576,6 +597,8 @@ pub const TypeInfo = union(enum) {
             .char => try alloc.dupe(u8, "char"),
             .f64 => try alloc.dupe(u8, "f64"),
             .f32 => try alloc.dupe(u8, "f32"),
+            .f16 => try alloc.dupe(u8, "f16"),
+            .bf16 => try alloc.dupe(u8, "bf16"),
             .module => try alloc.dupe(u8, "module"),
             .any => try alloc.dupe(u8, "any"),
             .none => try alloc.dupe(u8, "none"),
@@ -593,6 +616,13 @@ pub const TypeInfo = union(enum) {
                     try out.appendSlice(alloc, elem_string);
                 }
                 break :blk try out.toOwnedSlice(alloc);
+            },
+            .meta_type => |id| blk: {
+                const inner = store.get(id);
+                const elem = try inner.toString(store, alloc);
+                defer alloc.free(elem);
+
+                break :blk std.fmt.allocPrint(alloc, "type_{s}", .{elem});
             },
             .array => |id| blk: {
                 const array = store.get(id);

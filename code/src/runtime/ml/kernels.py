@@ -84,7 +84,7 @@ def matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
 
 @gpu(sync=False)
 # (i, j) @ (j,k) = (i,k)
-def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) -> None:
+def tile_matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U]) -> None:
     TILE: i32 = 8
     col = global_id(0)
     row = global_id(1)
@@ -92,9 +92,9 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
     lc = local_id(1)
     slot = lc * TILE + lr
 
-    # support expression to allow for TILE * TILE * sizeof(elem)
-    tile_a: lds_ptr[f32] = lds_alloc(256)
-    tile_b: lds_ptr[f32] = lds_alloc(256)
+    # TILE x TILE in shared memory
+    tile_a: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(f32))
+    tile_b: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(f32))
 
     acc: f32 = 0
     k0: i32 = 0
@@ -106,8 +106,8 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
         a_val = a.load(row, k0 + lr)
         b_val = b.load(k0 + lc, col)
         # store a, b
-        tile_a[slot] = a_val
-        tile_b[slot] = b_val
+        tile_a[slot] = f32(a_val)
+        tile_b[slot] = f32(b_val)
         workgroup_barrier()
 
         # FIXME: manually unroll this loop
@@ -126,7 +126,7 @@ def tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]) ->
         k0 += TILE
 
     # (i, k)
-    out.store(row, col, acc)
+    out.store(row, col, U(acc))
 
 @gpu(sync=False)
 # (i, j) @ (j,k) = (i,k)
@@ -144,7 +144,7 @@ def add_matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U], c: Ten
 
 @gpu(sync=False)
 # (i, j) @ (j,k) = (i,k)
-def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32], c: TensorData[f32]) -> None:
+def add_tile_matmul[U](out: TensorData[U], a: TensorData[U], b: TensorData[U], c: TensorData[U]) -> None:
     TILE: i32 = 8
     col = global_id(0)
     row = global_id(1)
@@ -153,8 +153,8 @@ def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]
     slot = lc * TILE + lr
 
     # support expression to allow for TILE * TILE * sizeof(elem)
-    tile_a: lds_ptr[f32] = lds_alloc(256)
-    tile_b: lds_ptr[f32] = lds_alloc(256)
+    tile_a: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(f32))
+    tile_b: lds_ptr[f32] = lds_alloc(TILE * TILE * sizeof(f32))
 
     acc: f32 = 0
     k0: i32 = 0
@@ -166,8 +166,8 @@ def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]
         a_val = a.load(row, k0 + lr)
         b_val = b.load(k0 + lc, col)
         # store a, b
-        tile_a[slot] = a_val
-        tile_b[slot] = b_val
+        tile_a[slot] = f32(a_val)
+        tile_b[slot] = f32(b_val)
         workgroup_barrier()
 
         # FIXME: manually unroll this loop
@@ -186,7 +186,7 @@ def add_tile_matmul(out: TensorData[f32], a: TensorData[f32], b: TensorData[f32]
         k0 += TILE
 
     # (i, k)
-    out.store(row, col, acc + c.load(row, col))
+    out.store(row, col, U(acc + f32(c.load(row, col))))
 
 @gpu(sync=False)
 def where[U](out: TensorData[U], mask: TensorData[bool], a: TensorData[U], b: TensorData[U]) -> None:

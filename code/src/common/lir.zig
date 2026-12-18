@@ -12,6 +12,7 @@ const UnaryOp = @import("ir.zig").UnaryOp;
 const SeenValue = @import("ir.zig").SeenValue;
 const SeenValuePtr = @import("ir.zig").SeenValuePtr;
 const TypeInfo = @import("types.zig").TypeInfo;
+const TypeId = @import("types.zig").TypeId;
 const TypedOperand = @import("alloc.zig").TypedOperand;
 
 pub const FunctionCallee = union(enum) {
@@ -32,6 +33,7 @@ pub const FunctionCallInst = struct {
     dst: ?TypedOperand,
     callee: FunctionCallee,
     args: []TypedOperand,
+    type_args: []TypeId = &.{},
 };
 
 pub const Instruction = union(enum) {
@@ -511,6 +513,7 @@ pub const Instruction = union(enum) {
                     arg.deinit(alloc);
                 }
                 alloc.free(fc.args);
+                alloc.free(fc.type_args);
             },
             .function_return => |fr| {
                 if (fr.value) |val| val.deinit(alloc);
@@ -592,6 +595,7 @@ pub const Instruction = union(enum) {
                     .dst = if (fc.dst) |value| try value.clone(alloc) else null,
                     .args = args,
                     .callee = try fc.callee.clone(alloc),
+                    .type_args = try alloc.dupe(TypeId, fc.type_args),
                 } };
             },
             .store_local => |sl| .{ .store_local = .{

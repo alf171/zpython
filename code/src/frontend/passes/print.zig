@@ -37,7 +37,7 @@ fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Alloca
                     const src_type = program.type_store.get(p.src.type);
                     args[0] = switch (src_type) {
                         // i32 and f32 require a cast to their 64 bit versions
-                        .f32 => blk: {
+                        .f32, .bf16 => blk: {
                             const dst: TypedOperand = .{
                                 .operand = function.nextTemp(),
                                 .type = try program.type_store.intern(.f64, alloc),
@@ -136,7 +136,7 @@ fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Alloca
                                 .args = args,
                             } } });
                         },
-                        .f64, .f32 => {
+                        .f64, .f32, .bf16 => {
                             try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                                 .dst = null,
                                 .callee = .{ .direct = try alloc.dupe(u8, "_print__print_float") },

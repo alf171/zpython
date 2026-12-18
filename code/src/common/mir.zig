@@ -201,7 +201,7 @@ pub const Instruction = union(enum) {
     },
     workgroup_alloc: struct {
         dst: TypedOperand,
-        byte_count: usize,
+        byte_count: ValueRef,
     },
     instrinsic_call: struct {
         op: Intrinsic,
@@ -727,7 +727,12 @@ pub const Instruction = union(enum) {
                     try res.append(alloc, .{ .top = ws });
                 }
             },
-            .workgroup_alloc => {},
+            .workgroup_alloc => |*wa| {
+                switch (wa.byte_count) {
+                    .top => |*top| try res.append(alloc, .{ .top = top }),
+                    .constant => {},
+                }
+            },
             .field_store => |*fs| {
                 try res.append(alloc, .{ .top = &fs.instance });
                 try res.append(alloc, .{ .top = &fs.src });
@@ -840,11 +845,15 @@ pub const Instruction = union(enum) {
             },
             .workgroup_alloc => |wa| .{ .workgroup_alloc = .{
                 .dst = try wa.dst.clone(alloc),
-                .byte_count = wa.byte_count,
+                .byte_count = try wa.byte_count.clone(alloc),
             } },
             .global_idx => |gi| .{ .global_idx = .{
                 .dst = try gi.dst.clone(alloc),
                 .axis = try gi.axis.clone(alloc),
+            } },
+            .local_idx => |li| .{ .local_idx = .{
+                .dst = try li.dst.clone(alloc),
+                .axis = try li.axis.clone(alloc),
             } },
             .field_store => |fs| .{ .field_store = .{
                 .instance = try fs.instance.clone(alloc),
@@ -888,6 +897,7 @@ pub const Instruction = union(enum) {
         };
     }
 
+    /// adapts instruction to special function
     pub fn remapInstruction(
         instruction: *@This(),
         new_function_id: usize,
@@ -930,6 +940,13 @@ pub const Instruction = union(enum) {
                 so.operand_type = concrete;
             },
             .lir => |*lir| switch (lir.*) {
+                .function_call => |*fc| {
+                    for (fc.type_args) |*arg| {
+                        const concrete = try type_store.get(arg.*).substitute(bindings, type_store, alloc);
+                        defer concrete.deinit(alloc);
+                        arg.* = try type_store.intern(concrete, alloc);
+                    }
+                },
                 .move => |*move| switch (move.src) {
                     .constant => |constant| {
                         const dst_type = type_store.get(move.dst.type);
@@ -938,6 +955,14 @@ pub const Instruction = union(enum) {
                         };
                     },
                     else => {},
+                },
+                .cast => |cast| {
+                    if (cast.src.type == cast.dst.type) {
+                        lir.* = .{ .move = .{
+                            .dst = cast.dst,
+                            .src = .{ .top = cast.src },
+                        } };
+                    }
                 },
                 else => {},
             },

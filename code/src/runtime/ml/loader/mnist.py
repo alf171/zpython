@@ -6,7 +6,7 @@ def be32(data: array[char], offset: i32) -> int:
         value = value * 256 + int(data[offset + i])
     return value
 
-class MNIST:
+class MNIST[T]:
     def __init__(self, image_path: str, label_path: str, batch_size: i32) -> None:
         self.images = File(image_path)
         self.labels = File(label_path)
@@ -28,11 +28,11 @@ class MNIST:
         self.pixels: array[char] = array_empty(784 * batch_size)
         self.label: array[char] = array_empty(1 * batch_size)
         # cache array batches
-        self.values: Buffer[f32] = Buffer(array_empty(784 * self.batch_size))
-        self.targets: Buffer[f32] = Buffer(array_empty(10 * self.batch_size))
+        self.values: Buffer[T] = Buffer(array_empty(784 * self.batch_size))
+        self.targets: Buffer[T] = Buffer(array_empty(10 * self.batch_size))
 
     # missing `cast` and `onehot` primatives
-    def next(self) -> tuple[Tensor[f32], Tensor[f32]]:
+    def next(self) -> tuple[Tensor[T], Tensor[T]]:
         self.images.readinto(self.pixels)
         self.labels.readinto(self.label)
 
@@ -40,12 +40,12 @@ class MNIST:
         targets = self.targets.cpu_write()
         for i in range(784 * self.batch_size):
             # should this div be on the gpu
-            values[i] = f32(self.pixels[i]) / f32(255)
+            values[i] = T(f32(self.pixels[i]) / f32(255))
 
         for i in range(10 * self.batch_size):
-            targets[i] = f32(0)
+            targets[i] = T(f32(0))
         for row in range(self.batch_size):
-            targets[row * 10 + i32(self.label[row])] = f32(1)
+            targets[row * 10 + i32(self.label[row])] = T(f32(1))
 
         self.position += self.batch_size
         return Tensor(values, (self.batch_size, 784)),Tensor(targets, (self.batch_size, 10))
