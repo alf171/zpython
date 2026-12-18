@@ -45,7 +45,11 @@ class dict[K, V]:
     # @inline
     def _get(self, key: K) -> int:
         lv = len(self.values)
-        index = hash(key) % lv
+        # multiply by big number to avoid collisions
+        index = (hash(key) * 6364136223846793005) % lv
+        # FIXME: modulo can return negative values...
+        if index < 0:
+            index += lv
         while self.occupied[index]:
             # early return
             if self.keys[index] == key:
