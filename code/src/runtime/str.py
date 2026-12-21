@@ -86,3 +86,39 @@ class str:
             data[i] = self.data[start + i]
         data[size] = char(0)
         return str(data)
+
+    # @inline
+    def isalpha(self) -> bool:
+        if self.size == 0:
+            return False
+        for i in range(self.size):
+            b = self.data[i]
+            # A-Z
+            upper = 65 <= b and b <= 90
+            # a-z
+            lower = 97 <= b and b <= 122
+            if not upper and not lower:
+                return False
+        return True
+
+    # @inline
+    def isdigit(self) -> bool:
+        if self.size == 0:
+            return False
+        for i in range(self.size):
+            b = self.data[i]
+            # 0-9
+            if b < 48 or 57 < b:
+                return False
+        return True
+
+    # @inline
+    def isspace(self) -> bool:
+        if self.size == 0:
+            return False
+        for i in range(self.size):
+            b = self.data[i]
+            # space, tab, etc
+            if b != 32 and (b < 9 or 13 < b):
+                return False
+        return True
