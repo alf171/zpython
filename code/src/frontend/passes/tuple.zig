@@ -64,8 +64,8 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                     } } });
                     try new_instructions.append(alloc, .{ .lir = .{
                         .load_offset = .{
-                            .dst = try s.dst.clone(alloc),
-                            .src = try s.src.clone(alloc),
+                            .dst = s.dst,
+                            .src = s.src,
                             .offset = .{ .top = scaled },
                         },
                     } });
@@ -83,7 +83,7 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                     const args = try alloc.alloc(TypedOperand, 1);
                     args[0] = bytes;
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                        .dst = try tl.dst.clone(alloc),
+                        .dst = tl.dst,
                         .callee = .{ .direct = try alloc.dupe(u8, "arena_malloc") },
                         .args = args,
                     } } });
@@ -104,9 +104,9 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                             .top => |top| top,
                         };
                         try new_instructions.append(alloc, .{ .lir = .{ .store_offset = .{
-                            .dst = try tl.dst.clone(alloc),
+                            .dst = tl.dst,
                             .offset = .{ .constant = .{ .i64 = @intCast(i * 8) } },
-                            .src = try src.clone(alloc),
+                            .src = src,
                         } } });
                     }
 

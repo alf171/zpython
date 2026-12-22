@@ -93,20 +93,11 @@ fn rewriteFunction(
                 .gpu_launch => |gl| {
                     // emit: gpu_launch(arg_slots, arg_count, work_items, kernel_name, workgroup_size)
                     var new_args: ArrayList(TypedOperand) = .empty;
-                    errdefer {
-                        for (new_args.items) |*arg| {
-                            arg.deinit(alloc);
-                        }
-                        new_args.deinit(alloc);
-                    }
+                    errdefer new_args.deinit(alloc);
                     {
                         var elements: ArrayList(ValueRef) = .empty;
-                        errdefer {
-                            for (elements.items) |elem| {
-                                elem.deinit(alloc);
-                            }
-                            elements.deinit(alloc);
-                        }
+                        errdefer elements.deinit(alloc);
+
                         var element_types: ArrayList(TypeId) = .empty;
                         defer element_types.deinit(alloc);
                         for (gl.args) |arg| {
@@ -116,7 +107,7 @@ fn rewriteFunction(
                             switch (arg_layout) {
                                 // emit: [value, 0]
                                 .scalar => {
-                                    try elements.append(alloc, .{ .top = try arg.clone(alloc) });
+                                    try elements.append(alloc, .{ .top = arg });
                                     try elements.append(alloc, .{ .constant = .{ .i64 = 0 } });
                                     try elements.append(alloc, .{ .constant = .{ .i64 = 0 } });
                                     try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
@@ -125,7 +116,7 @@ fn rewriteFunction(
                                 },
                                 // [value, <byte_count>]
                                 .array => |array| {
-                                    try elements.append(alloc, .{ .top = try arg.clone(alloc) });
+                                    try elements.append(alloc, .{ .top = arg });
                                     try element_types.append(alloc, arg.type);
                                     // const byte_count = 8 + elem_size * elem_count;
                                     // emit instructions since elem_count is only known at runtime
@@ -143,7 +134,7 @@ fn rewriteFunction(
                                     };
                                     try new_instructions.append(alloc, .{ .len = .{
                                         .dst = elem_count,
-                                        .src = try arg.clone(alloc),
+                                        .src = arg,
                                     } });
                                     const data_bytes: TypedOperand = .{
                                         .operand = function.nextTemp(),
@@ -151,9 +142,9 @@ fn rewriteFunction(
                                     };
                                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                                         .dst = data_bytes,
-                                        .lhs = try elem_size_value.clone(alloc),
+                                        .lhs = elem_size_value,
                                         .op = .{ .bop = .mul },
-                                        .rhs = try elem_count.clone(alloc),
+                                        .rhs = elem_count,
                                     } } });
                                     const byte_count: TypedOperand = .{
                                         .operand = function.nextTemp(),
@@ -169,11 +160,11 @@ fn rewriteFunction(
                                     } } });
                                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                                         .dst = byte_count,
-                                        .lhs = try data_bytes.clone(alloc),
+                                        .lhs = data_bytes,
                                         .op = .{ .bop = .add },
                                         .rhs = eight,
                                     } } });
-                                    try elements.append(alloc, .{ .top = try byte_count.clone(alloc) });
+                                    try elements.append(alloc, .{ .top = byte_count });
                                     try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
                                     try elements.append(alloc, .{ .constant = .{ .i64 = 0 } });
                                     try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
@@ -234,7 +225,7 @@ fn rewriteFunction(
                                         },
                                     };
                                     layout_elements[2] = .{
-                                        .top = try list_fields_dst.clone(alloc),
+                                        .top = list_fields_dst,
                                     };
                                     try new_instructions.append(alloc, .{
                                         .tuple_literal = .{
@@ -244,13 +235,13 @@ fn rewriteFunction(
                                     });
                                     // FIXME: CLEAN THIS CODE UP
                                     try elements.append(alloc, .{
-                                        .top = try arg.clone(alloc),
+                                        .top = arg,
                                     });
                                     try elements.append(alloc, .{
                                         .constant = .{ .i64 = @intCast(instance.size) },
                                     });
                                     try elements.append(alloc, .{
-                                        .top = try layout_dst.clone(alloc),
+                                        .top = layout_dst,
                                     });
                                     try element_types.append(alloc, arg.type);
                                     try element_types.append(alloc, try program.type_store.intern(.i64, alloc));
@@ -268,7 +259,7 @@ fn rewriteFunction(
                                 .elements = try elements.toOwnedSlice(alloc),
                             },
                         });
-                        try new_args.append(alloc, try dst.clone(alloc));
+                        try new_args.append(alloc, dst);
                     }
                     const arg_count: TypedOperand = .{
                         .operand = function.nextTemp(),
@@ -279,7 +270,7 @@ fn rewriteFunction(
                         .src = .{ .constant = .{ .i64 = @intCast(gl.args.len) } },
                     } } });
                     try new_args.append(alloc, arg_count);
-                    try new_args.append(alloc, try gl.work_items.clone(alloc));
+                    try new_args.append(alloc, gl.work_items);
                     const kernel_elements = try alloc.alloc(ValueRef, gl.kernel.len + 1);
                     const kernel_type = try alloc.alloc(TypeId, gl.kernel.len + 1);
                     defer alloc.free(kernel_type);
@@ -296,7 +287,7 @@ fn rewriteFunction(
                     };
                     try new_args.append(alloc, kernel_name);
                     if (gl.workgroup_size) |ws| {
-                        try new_args.append(alloc, try ws.clone(alloc));
+                        try new_args.append(alloc, ws);
                     } else {
                         // infer (1,1,1)
                         const ws: TypedOperand = .{
@@ -307,11 +298,11 @@ fn rewriteFunction(
                             .dst = ws,
                             .src = .{ .constant = .none },
                         } } });
-                        try new_args.append(alloc, try ws.clone(alloc));
+                        try new_args.append(alloc, ws);
                     }
                     try new_instructions.append(alloc, .{
                         .tuple_literal = .{
-                            .dst = try kernel_name.clone(alloc),
+                            .dst = kernel_name,
                             .elements = kernel_elements,
                         },
                     });

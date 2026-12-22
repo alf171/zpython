@@ -17,7 +17,7 @@ pub const PyObject = c.PyObject;
 
 // sema should be able to infer(expr) && check(expr, expected)
 
-pub fn inferReturnType(program: *Program, function: *const Function, args: []const TypedOperand, alloc: std.mem.Allocator) !TypeInfo {
+pub fn inferReturnType(program: *Program, function: *const Function, args: []const TypedOperand, alloc: std.mem.Allocator) !TypeId {
     var bindings: TypeBindings = .init(alloc);
     defer bindings.deinit(alloc);
     return try bindings.inferReturnType(program, function, args, alloc);

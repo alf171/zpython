@@ -28,7 +28,6 @@ pub const ParsedConstant = union(enum) {
             .immediate => return,
             .composite => |comp| {
                 alloc.free(comp.elements);
-                // comp.type.deinit(alloc);
             },
         }
     }
@@ -47,7 +46,7 @@ pub const ParsedConstant = union(enum) {
                 var elements = try alloc.alloc(ValueRef, comp.elements.len);
                 errdefer alloc.free(elements);
                 for (comp.elements, 0..) |elem, i| {
-                    elements[i] = try elem.clone(alloc);
+                    elements[i] = elem;
                 }
                 break :blk .{ .composite = .{
                     .elements = elements,
@@ -76,6 +75,8 @@ pub const Param = struct {
 pub const TypeParam = struct {
     name: []const u8,
     id: TypeVarId,
+    /// comptime value
+    value_type: ?TypeId,
 
     pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
         alloc.free(self.name);
@@ -85,6 +86,7 @@ pub const TypeParam = struct {
         return .{
             .name = try alloc.dupe(u8, self.name),
             .id = self.id,
+            .value_type = self.value_type,
         };
     }
 };
@@ -109,11 +111,10 @@ pub const Capture = struct {
     name: []const u8,
     scope: ScopeId,
     source: LocalId,
-    type: TypeInfo,
+    type: TypeId,
 
     pub fn deinit(self: @This(), alloc: std.mem.Allocator) void {
         alloc.free(self.name);
-        self.type.deinit(alloc);
     }
 };
 
@@ -129,7 +130,7 @@ pub const Function = struct {
     // types + params
     params: []Param,
     type_params: []TypeParam,
-    return_type: TypeInfo,
+    return_type: TypeId,
     // closures
     captures: ArrayList(Capture),
     parent_function_id: ?usize = null,
@@ -170,14 +171,14 @@ pub const Function = struct {
         module_name: []const u8,
         params: []Param,
         type_params: []TypeParam,
-        return_type: TypeInfo,
+        return_type: TypeId,
         origin: FunctionType,
         kind: FunctionKind,
         is_inline: bool,
         gpu_sync: bool,
         alloc: std.mem.Allocator,
     ) !@This() {
-        var blocks = ArrayList(BasicBlock).empty;
+        var blocks: ArrayList(BasicBlock) = .empty;
         try blocks.append(alloc, BasicBlock.init(0));
 
         const name = try alloc.dupe(u8, func_name);
@@ -213,7 +214,6 @@ pub const Function = struct {
         }
         self.blocks.deinit(alloc);
         // function metadata
-        self.return_type.deinit(alloc);
         for (self.captures.items) |capture| {
             capture.deinit(alloc);
         }
@@ -232,7 +232,7 @@ pub const Function = struct {
         alloc.free(self.module_name);
     }
 
-    pub fn findTypeParam(self: *const @This(), name: []const u8) ?TypeParam {
+    pub fn findComptimeParam(self: *const @This(), name: []const u8) ?TypeParam {
         for (self.type_params) |type_param| {
             if (std.mem.eql(u8, type_param.name, name)) {
                 return type_param;
@@ -254,17 +254,15 @@ pub const Function = struct {
         errdefer alloc.free(params);
 
         for (function.params, 0..) |param, i| {
-            const param_type = type_store.get(param.type);
-            const concrete = try param_type.substitute(bindings, type_store, alloc);
-            defer concrete.deinit(alloc);
+            const concrete = try type_store.substitute(param.type, bindings, alloc);
             params[i] = .{
                 .name = try alloc.dupe(u8, param.name),
-                .type = try type_store.intern(concrete, alloc),
+                .type = concrete,
                 .default = if (param.default) |d| try d.clone(alloc) else null,
             };
         }
 
-        const return_type = try function.return_type.substitute(bindings, type_store, alloc);
+        const return_type = try type_store.substitute(function.return_type, bindings, alloc);
 
         var cloned = try Function.init(
             specialized_name,
@@ -306,7 +304,7 @@ pub const Function = struct {
                 .name = try alloc.dupe(u8, capture.name),
                 .scope = capture.scope,
                 .source = capture.source,
-                .type = try capture.type.substitute(bindings, type_store, alloc),
+                .type = try type_store.substitute(capture.type, bindings, alloc),
             });
         }
 
@@ -323,6 +321,7 @@ pub const Function = struct {
         scope: ScopeId,
         source: LocalId,
         @"type": TypeInfo,
+        type_store: *TypeStore,
         alloc: std.mem.Allocator,
     ) !u32 {
         for (self.captures.items, 0..) |capture, i| {
@@ -332,7 +331,7 @@ pub const Function = struct {
         }
         const index: u32 = @intCast(self.captures.items.len);
         const captured_name = try alloc.dupe(u8, name);
-        const captured_type = try @"type".clone(alloc);
+        const captured_type = try type_store.intern(try @"type".clone(alloc), alloc);
         try self.captures.append(alloc, .{
             .name = captured_name,
             .scope = scope,

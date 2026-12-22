@@ -141,12 +141,10 @@ pub const RecordInfo = struct {
 
         res.template_id = template_id;
         for (self.fields.items) |field| {
-            const field_type = type_store.get(field.type);
-            const t = try field_type.substitute(bindings, type_store, alloc);
-            defer t.deinit(alloc);
+            const id = try type_store.substitute(field.type, bindings, alloc);
             try res.fields.append(alloc, .{
                 .name = try alloc.dupe(u8, field.name),
-                .type = try type_store.intern(t, alloc),
+                .type = id,
             });
         }
         for (self.methods.items) |method| {
@@ -174,12 +172,12 @@ pub const RecordInfo = struct {
 
         var bindings: TypeBindings = .init(alloc);
         defer bindings.deinit(alloc);
-        for (self.type_params, args) |type_param, arg_id| {
-            const arg = type_store.get(arg_id);
-            try bindings.put(type_param.id, try arg.clone(alloc));
+        for (self.type_params, args) |type_param, constant| {
+            try bindings.put(type_param.id, constant);
         }
 
-        return field_type.substitute(&bindings, type_store, alloc);
+        const id = try type_store.substitute(field.type, &bindings, alloc);
+        return try type_store.get(id).clone(alloc);
     }
 
     pub fn resolveOffset(

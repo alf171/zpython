@@ -92,7 +92,7 @@ fn eliminatePhiInFunction(function: *Function, alloc: std.mem.Allocator) !void {
                             entry.value_ptr.* = ArrayList(Copy).empty;
                         }
                         try entry.value_ptr.append(alloc, .{
-                            .dst = try phi.dst.clone(alloc),
+                            .dst = phi.dst,
                             .src = input.value.operand,
                         });
                     }

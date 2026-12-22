@@ -30,10 +30,7 @@ fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Alloca
                     else
                         try alloc.alloc(TypedOperand, 1);
 
-                    errdefer {
-                        for (args) |arg| arg.deinit(alloc);
-                        alloc.free(args);
-                    }
+                    errdefer alloc.free(args);
                     const src_type = program.type_store.get(p.src.type);
                     args[0] = switch (src_type) {
                         // i32 and f32 require a cast to their 64 bit versions
@@ -47,9 +44,9 @@ fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Alloca
                                     .operand = dst.operand,
                                     .type = try program.type_store.intern(.f64, alloc),
                                 },
-                                .src = try p.src.clone(alloc),
+                                .src = p.src,
                             } } });
-                            break :blk try dst.clone(alloc);
+                            break :blk dst;
                         },
                         .i32 => blk: {
                             const dst: TypedOperand = .{
@@ -61,14 +58,14 @@ fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Alloca
                                     .operand = dst.operand,
                                     .type = try program.type_store.intern(.i64, alloc),
                                 },
-                                .src = try p.src.clone(alloc),
+                                .src = p.src,
                             } } });
-                            break :blk try dst.clone(alloc);
+                            break :blk dst;
                         },
-                        else => try p.src.clone(alloc),
+                        else => p.src,
                     };
                     if (p.end) |end| {
-                        args[1] = try end.clone(alloc);
+                        args[1] = end;
                     }
                     switch (src_type) {
                         .instance => |i| {

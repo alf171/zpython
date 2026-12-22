@@ -40,8 +40,8 @@ fn rewriteFunction(
                                 }
 
                                 try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                    .dst = try h.dst.clone(alloc),
-                                    .src = .{ .top = try h.src.clone(alloc) },
+                                    .dst = h.dst,
+                                    .src = .{ .top = h.src },
                                 } } });
                                 instruction.deinit(alloc);
                                 continue;
@@ -51,10 +51,10 @@ fn rewriteFunction(
                             };
 
                             const fargs = try alloc.alloc(TypedOperand, 1);
-                            fargs[0] = try h.src.clone(alloc);
+                            fargs[0] = h.src;
 
                             try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                                .dst = try h.dst.clone(alloc),
+                                .dst = h.dst,
                                 .callee = .{ .direct = try alloc.dupe(u8, f.label) },
                                 .args = fargs,
                             } } });
@@ -63,8 +63,8 @@ fn rewriteFunction(
                         // just return int
                         .i64 => {
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                .dst = try h.dst.clone(alloc),
-                                .src = .{ .top = try h.src.clone(alloc) },
+                                .dst = h.dst,
+                                .src = .{ .top = h.src },
                             } } });
                             instruction.deinit(alloc);
                             continue;

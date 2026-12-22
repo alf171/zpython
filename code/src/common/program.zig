@@ -20,6 +20,7 @@ pub const Program = struct {
     type_store: TypeStore,
 
     pub fn init(module_id: ModuleId, module_name: []const u8, alloc: std.mem.Allocator) !Program {
+        var type_store: TypeStore = .init(alloc);
         const params = try alloc.alloc(Param, 0);
         const type_params = try alloc.alloc(TypeParam, 0);
         return .{
@@ -30,7 +31,7 @@ pub const Program = struct {
                 module_name,
                 params,
                 type_params,
-                .i32,
+                try type_store.intern(.i32, alloc),
                 .user,
                 .host,
                 false,
@@ -39,7 +40,7 @@ pub const Program = struct {
             ),
             .functions = .empty,
             .classes = .empty,
-            .type_store = .init(alloc),
+            .type_store = type_store,
         };
     }
 
@@ -58,7 +59,8 @@ pub const Program = struct {
 
     pub fn print(self: @This()) !void {
         for (self.functions.items) |function| {
-            debugPrint("\n{s} -> {s}:\n", .{ function.name, @tagName(function.return_type) });
+            const return_type = self.type_store.get(function.return_type);
+            debugPrint("\n{s} -> {s}:\n", .{ function.name, @tagName(return_type) });
             for (function.blocks.items) |block| {
                 debugPrint("block{d}:\n", .{block.id});
 
@@ -68,7 +70,8 @@ pub const Program = struct {
                 }
             }
         }
-        debugPrint("\n{s} -> {s}:\n", .{ self.main.name, @tagName(self.main.return_type) });
+        const main_return_type = self.type_store.get(self.main.return_type);
+        debugPrint("\n{s} -> {s}:\n", .{ self.main.name, @tagName(main_return_type) });
         for (self.main.blocks.items) |block| {
             debugPrint("block{d}:\n", .{block.id});
 

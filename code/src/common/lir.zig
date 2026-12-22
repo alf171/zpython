@@ -24,7 +24,7 @@ pub const FunctionCallee = union(enum) {
     pub fn clone(self: @This(), alloc: std.mem.Allocator) !@This() {
         return switch (self) {
             .direct => |d| .{ .direct = try alloc.dupe(u8, d) },
-            .indirect => |ind| .{ .indirect = try ind.clone(alloc) },
+            .indirect => |ind| .{ .indirect = ind },
         };
     }
 };
@@ -33,7 +33,7 @@ pub const FunctionCallInst = struct {
     dst: ?TypedOperand,
     callee: FunctionCallee,
     args: []TypedOperand,
-    type_args: []TypeId = &.{},
+    comptime_args: []ConstValue = &.{},
 };
 
 pub const Instruction = union(enum) {
@@ -498,79 +498,22 @@ pub const Instruction = union(enum) {
     pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
         switch (self.*) {
             .function_ref => |fr| {
-                // fr.dst.type.deinit(alloc);
                 alloc.free(fr.label);
             },
             .function_call => |fc| {
-                if (fc.dst) |dst| {
-                    dst.deinit(alloc);
-                }
                 switch (fc.callee) {
                     .direct => |d| alloc.free(d),
-                    .indirect => |ind| ind.deinit(alloc),
-                }
-                for (fc.args) |arg| {
-                    arg.deinit(alloc);
+                    .indirect => {},
                 }
                 alloc.free(fc.args);
-                alloc.free(fc.type_args);
-            },
-            .function_return => |fr| {
-                if (fr.value) |val| val.deinit(alloc);
-            },
-            .binop => |bop| {
-                bop.dst.deinit(alloc);
-                bop.lhs.deinit(alloc);
-                bop.rhs.deinit(alloc);
-            },
-            .unaryop => |u| {
-                u.dst.deinit(alloc);
-                u.src.deinit(alloc);
-            },
-            .branch => |b| {
-                b.condition.deinit(alloc);
-            },
-            .cast => |c| {
-                c.dst.deinit(alloc);
-                c.src.deinit(alloc);
-            },
-            .select => |s| {
-                s.dst.deinit(alloc);
-                s.condition.deinit(alloc);
-                s.if_value.deinit(alloc);
-                s.else_value.deinit(alloc);
-            },
-            .move => |m| {
-                // m.dst.type.deinit(alloc);
-                m.src.deinit(alloc);
+                alloc.free(fc.comptime_args);
             },
             .store_local => |sl| {
                 alloc.free(sl.local.name);
-                // sl.local.type.deinit(alloc);
-                // sl.src.type.deinit(alloc);
             },
             .load_local => |ll| {
                 alloc.free(ll.local.name);
-                ll.dst.deinit(alloc);
             },
-            // .load_offset => |lo| {
-            // lo.dst.type.deinit(alloc);
-            // lo.src.type.deinit(alloc);
-            // switch (lo.offset) {
-            //     .top => |top| {
-            //         top.type.deinit(alloc);
-            //     },
-            //     .constant => {},
-            // }
-            // },
-            .store_offset => |so| {
-                // so.dst.type.deinit(alloc);
-                // so.src.type.deinit(alloc);
-                so.offset.deinit(alloc);
-            },
-            // .stack_alloc => |so| {
-            // so.dst.type.deinit(alloc);
-            // },
             else => {},
         }
     }
@@ -578,76 +521,76 @@ pub const Instruction = union(enum) {
     pub fn clone(self: *@This(), alloc: std.mem.Allocator) !@This() {
         return switch (self.*) {
             .function_return => |fr| .{ .function_return = .{
-                .value = if (fr.value) |value| try value.clone(alloc) else null,
+                .value = fr.value,
             } },
             .function_ref => |fr| .{ .function_ref = .{
-                .dst = try fr.dst.clone(alloc),
+                .dst = fr.dst,
                 .label = try alloc.dupe(u8, fr.label),
             } },
             .function_call => |fc| blk: {
                 const args = try alloc.alloc(TypedOperand, fc.args.len);
 
                 for (fc.args, 0..) |arg, i| {
-                    args[i] = try arg.clone(alloc);
+                    args[i] = arg;
                 }
 
                 break :blk .{ .function_call = .{
-                    .dst = if (fc.dst) |value| try value.clone(alloc) else null,
+                    .dst = fc.dst,
                     .args = args,
                     .callee = try fc.callee.clone(alloc),
-                    .type_args = try alloc.dupe(TypeId, fc.type_args),
+                    .comptime_args = try alloc.dupe(ConstValue, fc.comptime_args),
                 } };
             },
             .store_local => |sl| .{ .store_local = .{
                 .local = try sl.local.clone(alloc),
-                .src = try sl.src.clone(alloc),
+                .src = sl.src,
             } },
             .store_offset => |so| .{ .store_offset = .{
-                .dst = try so.dst.clone(alloc),
-                .offset = try so.offset.clone(alloc),
-                .src = try so.src.clone(alloc),
+                .dst = so.dst,
+                .offset = so.offset,
+                .src = so.src,
             } },
             .load_offset => |lo| .{ .load_offset = .{
-                .dst = try lo.dst.clone(alloc),
-                .src = try lo.src.clone(alloc),
-                .offset = try lo.offset.clone(alloc),
+                .dst = lo.dst,
+                .src = lo.src,
+                .offset = lo.offset,
             } },
             .move => |m| .{ .move = .{
-                .dst = try m.dst.clone(alloc),
-                .src = try m.src.clone(alloc),
+                .dst = m.dst,
+                .src = m.src,
             } },
             .binop => |bop| .{ .binop = .{
-                .dst = try bop.dst.clone(alloc),
-                .lhs = try bop.lhs.clone(alloc),
+                .dst = bop.dst,
+                .lhs = bop.lhs,
                 .op = bop.op,
-                .rhs = try bop.rhs.clone(alloc),
+                .rhs = bop.rhs,
             } },
             .jump => |j| .{ .jump = .{
                 .target = j.target,
             } },
             .branch => |b| .{ .branch = .{
-                .condition = try b.condition.clone(alloc),
+                .condition = b.condition,
                 .then_block = b.then_block,
                 .else_block = b.else_block,
             } },
             .load_local => |ll| .{ .load_local = .{
-                .dst = try ll.dst.clone(alloc),
+                .dst = ll.dst,
                 .local = try ll.local.clone(alloc),
             } },
             .select => |s| .{ .select = .{
-                .dst = try s.dst.clone(alloc),
-                .condition = try s.condition.clone(alloc),
-                .if_value = try s.if_value.clone(alloc),
-                .else_value = try s.else_value.clone(alloc),
+                .dst = s.dst,
+                .condition = s.condition,
+                .if_value = try s.if_value.clone(),
+                .else_value = try s.else_value.clone(),
             } },
             .cast => |c| .{ .cast = .{
-                .dst = try c.dst.clone(alloc),
-                .src = try c.src.clone(alloc),
+                .dst = c.dst,
+                .src = c.src,
             } },
             .unaryop => |uo| .{ .unaryop = .{
-                .dst = try uo.dst.clone(alloc),
+                .dst = uo.dst,
                 .op = uo.op,
-                .src = try uo.src.clone(alloc),
+                .src = uo.src,
             } },
             .waitcnt => |wc| blk: {
                 switch (wc) {

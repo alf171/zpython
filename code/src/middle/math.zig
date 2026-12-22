@@ -34,10 +34,10 @@ pub fn runFunction(function: *Function, type_store: TypeStore, alloc: std.mem.Al
                     }
                     const args = try alloc.alloc(TypedOperand, ic.args.len);
                     for (ic.args, 0..) |arg, i| {
-                        args[i] = try arg.clone(alloc);
+                        args[i] = arg;
                     }
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                        .dst = if (ic.dst) |d| try d.clone(alloc) else null,
+                        .dst = ic.dst,
                         .callee = .{ .direct = try alloc.dupe(u8, uop_symbol.?) },
                         .args = args,
                     } } });
@@ -61,11 +61,11 @@ pub fn runFunction(function: *Function, type_store: TypeStore, alloc: std.mem.Al
                         };
 
                         try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                            .dst = try bop.dst.clone(alloc),
+                            .dst = bop.dst,
                             .callee = .{ .direct = try alloc.dupe(u8, symbol) },
                             .args = try alloc.dupe(TypedOperand, &.{
-                                try bop.lhs.clone(alloc),
-                                try bop.rhs.clone(alloc),
+                                bop.lhs,
+                                bop.rhs,
                             }),
                         } } });
                         instruction.deinit(alloc);
@@ -83,11 +83,9 @@ pub fn runFunction(function: *Function, type_store: TypeStore, alloc: std.mem.Al
                         };
 
                         try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                            .dst = try uop.dst.clone(alloc),
+                            .dst = uop.dst,
                             .callee = .{ .direct = try alloc.dupe(u8, symbol) },
-                            .args = try alloc.dupe(TypedOperand, &.{
-                                try uop.src.clone(alloc),
-                            }),
+                            .args = try alloc.dupe(TypedOperand, &.{uop.src}),
                         } } });
                         instruction.deinit(alloc);
                     },

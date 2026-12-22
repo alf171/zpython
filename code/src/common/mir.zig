@@ -15,6 +15,7 @@ const SeenValuePtr = @import("ir.zig").SeenValuePtr;
 const ValueRef = @import("ir.zig").ValueRef;
 const TypedOperand = @import("alloc.zig").TypedOperand;
 const TypeInfo = @import("types.zig").TypeInfo;
+const TypeVarId = @import("types.zig").TypeVarId;
 const TypeBindings = @import("types.zig").TypeBindings;
 const TypeStore = @import("types.zig").TypeStore;
 const LirInstruction = @import("lir.zig").Instruction;
@@ -23,10 +24,10 @@ pub const PhiInput = struct {
     pred: BlockId,
     value: TypedOperand,
 
-    pub fn clone(self: *@This(), alloc: std.mem.Allocator) !@This() {
+    pub fn clone(self: *@This()) !@This() {
         return .{
             .pred = self.pred,
-            .value = try self.value.clone(alloc),
+            .value = self.value,
         };
     }
 };
@@ -212,6 +213,11 @@ pub const Instruction = union(enum) {
         dst: TypedOperand,
         operand_type: TypeInfo,
     },
+    /// comptime value before specialization
+    value_param: struct {
+        dst: TypedOperand,
+        id: TypeVarId,
+    },
     // deglate to LIR impl
     lir: LirInstruction,
     unkown,
@@ -219,133 +225,39 @@ pub const Instruction = union(enum) {
     pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
         switch (self.*) {
             .parallel_copy => |pc| {
-                for (pc.copies) |copy| {
-                    copy.dst.deinit(alloc);
-                }
                 alloc.free(pc.copies);
             },
             .phi => |phi| {
-                phi.dst.deinit(alloc);
-                for (phi.inputs) |input| {
-                    input.value.deinit(alloc);
-                }
                 alloc.free(phi.inputs);
             },
             .function_param => |fp| {
                 alloc.free(fp.label);
-                fp.dst.deinit(alloc);
                 alloc.free(fp.name);
             },
             .tuple_literal => |tl| {
-                tl.dst.deinit(alloc);
-                for (tl.elements) |elem| {
-                    elem.deinit(alloc);
-                }
                 alloc.free(tl.elements);
             },
-            .subscript => |s| {
-                s.dst.deinit(alloc);
-                s.src.deinit(alloc);
-                s.index.deinit(alloc);
-            },
             .array_literal => |al| {
-                al.dst.deinit(alloc);
-                for (al.elements) |elem| {
-                    elem.deinit(alloc);
-                }
                 alloc.free(al.elements);
-            },
-            .array_alloc => |aa| {
-                aa.dst.deinit(alloc);
-                aa.len.deinit(alloc);
-            },
-            .subscript_store => |ss| {
-                ss.target.deinit(alloc);
-                ss.index.deinit(alloc);
-                switch (ss.src) {
-                    .top => |top| {
-                        top.deinit(alloc);
-                    },
-                    .constant => {},
-                }
-            },
-            .range => |r| {
-                r.dst.deinit(alloc);
-            },
-            .global_idx => |gl| {
-                gl.dst.deinit(alloc);
             },
             .gpu_launch => |gl| {
                 alloc.free(gl.kernel);
-                for (gl.args) |arg| {
-                    arg.deinit(alloc);
-                }
                 alloc.free(gl.args);
-                gl.work_items.deinit(alloc);
-                if (gl.workgroup_size) |ws| ws.deinit(alloc);
-            },
-            .workgroup_alloc => |wa| {
-                wa.dst.deinit(alloc);
             },
             .class_init => |ci| {
-                for (ci.args) |arg| {
-                    arg.deinit(alloc);
-                }
                 alloc.free(ci.args);
-                ci.dst.deinit(alloc);
-            },
-            .field_load => |fl| {
-                fl.dst.deinit(alloc);
-                fl.instance.deinit(alloc);
-            },
-            .field_store => |fs| {
-                fs.instance.deinit(alloc);
-                fs.src.deinit(alloc);
-            },
-            .len => |l| {
-                l.dst.deinit(alloc);
-                l.src.deinit(alloc);
-            },
-            .print => |p| {
-                p.src.deinit(alloc);
-                if (p.end) |*end| end.deinit(alloc);
-            },
-            .hash => |h| {
-                h.dst.deinit(alloc);
-                h.src.deinit(alloc);
             },
             .instrinsic_call => |ic| {
-                if (ic.dst) |d| d.deinit(alloc);
-                for (ic.args) |arg| {
-                    arg.deinit(alloc);
-                }
                 alloc.free(ic.args);
             },
-            .class_alloc => |ca| {
-                ca.dst.deinit(alloc);
-            },
-            .load_capture => |lc| {
-                lc.dst.deinit(alloc);
-                lc.env.deinit(alloc);
-            },
             .closure_create => |cc| {
-                cc.dst.deinit(alloc);
                 alloc.free(cc.label);
-                for (cc.captures) |capture| {
-                    capture.deinit(alloc);
-                }
                 alloc.free(cc.captures);
             },
             .closure_call => |cc| {
-                if (cc.dst) |dst| dst.deinit(alloc);
-                cc.callee.deinit(alloc);
-                for (cc.args) |arg| {
-                    arg.deinit(alloc);
-                }
                 alloc.free(cc.args);
             },
             .size_of => |so| {
-                so.dst.deinit(alloc);
                 so.operand_type.deinit(alloc);
             },
             .lir => |*lir| lir.deinit(alloc),
@@ -495,16 +407,6 @@ pub const Instruction = union(enum) {
                     }
                 }
             },
-            .array_literal => |*al| {
-                for (al.elements) |*elem| {
-                    switch (elem.*) {
-                        .top => |*top| {
-                            if (top.operand.equal(old)) top.*.operand = new;
-                        },
-                        .constant => {},
-                    }
-                }
-            },
             .array_alloc => |*aa| {
                 if (aa.len.operand.equal(old)) aa.len.operand = new;
             },
@@ -620,6 +522,7 @@ pub const Instruction = union(enum) {
             .class_alloc => |*ca| .{ .top = &ca.dst },
             .closure_create => |*cc| .{ .top = &cc.dst },
             .size_of => |*so| .{ .top = &so.dst },
+            .value_param => |*vp| .{ .top = &vp.dst },
             .lir => |*l| return l.getDefinePtrs(),
             else => |e| {
                 debugPrint("getDefines cant handle {s}\n", .{@tagName(e)});
@@ -752,6 +655,7 @@ pub const Instruction = union(enum) {
                 }
             },
             .size_of => {},
+            .value_param => {},
             .lir => |*l| return l.getUsePtrs(alloc),
             else => |e| {
                 debugPrint("getUses cant handle {s}\n", .{@tagName(e)});
@@ -765,128 +669,134 @@ pub const Instruction = union(enum) {
         return switch (self.*) {
             .function_param => |fp| .{ .function_param = .{
                 .label = try alloc.dupe(u8, fp.label),
-                .dst = try fp.dst.clone(alloc),
+                .dst = fp.dst,
                 .name = try alloc.dupe(u8, fp.name),
                 .index = fp.index,
             } },
             .print => |p| .{ .print = .{
-                .src = try p.src.clone(alloc),
-                .end = if (p.end) |end| try end.clone(alloc) else null,
+                .src = p.src,
+                .end = p.end,
             } },
             .subscript => |s| .{ .subscript = .{
-                .dst = try s.dst.clone(alloc),
-                .src = try s.src.clone(alloc),
-                .index = try s.index.clone(alloc),
+                .dst = s.dst,
+                .src = s.src,
+                .index = s.index,
             } },
             .len => |l| .{ .len = .{
-                .dst = try l.dst.clone(alloc),
-                .src = try l.src.clone(alloc),
+                .dst = l.dst,
+                .src = l.src,
             } },
             .range => |r| .{ .range = .{
-                .dst = try r.dst.clone(alloc),
-                .start = try r.start.clone(alloc),
-                .end = try r.end.clone(alloc),
+                .dst = r.dst,
+                .start = r.start,
+                .end = r.end,
             } },
             .phi => |p| blk: {
                 var phi_inputs = try alloc.alloc(PhiInput, p.inputs.len);
-                for (p.inputs, 0..) |*input, i| {
-                    phi_inputs[i] = try input.clone(alloc);
+                for (p.inputs, 0..) |input, i| {
+                    phi_inputs[i] = input;
                 }
                 break :blk .{
                     .phi = .{
-                        .dst = try p.dst.clone(alloc),
+                        .dst = p.dst,
                         .inputs = phi_inputs,
                     },
                 };
             },
             .subscript_store => |ss| .{
                 .subscript_store = .{
-                    .target = try ss.target.clone(alloc),
-                    .index = try ss.index.clone(alloc),
-                    .src = try ss.src.clone(alloc),
+                    .target = ss.target,
+                    .index = ss.index,
+                    .src = ss.src,
                 },
             },
             .array_literal => |al| blk: {
                 const elements = try alloc.alloc(ValueRef, al.elements.len);
                 for (al.elements, 0..) |elem, i| {
-                    elements[i] = try elem.clone(alloc);
+                    elements[i] = elem;
                 }
                 break :blk .{ .array_literal = .{
-                    .dst = try al.dst.clone(alloc),
+                    .dst = al.dst,
                     .elements = elements,
                 } };
             },
             .array_alloc => |aa| .{ .array_alloc = .{
-                .dst = try aa.dst.clone(alloc),
-                .len = try aa.len.clone(alloc),
+                .dst = aa.dst,
+                .len = aa.len,
             } },
             .tuple_literal => |tl| blk: {
                 const elements = try alloc.alloc(ValueRef, tl.elements.len);
                 for (tl.elements, 0..) |elem, i| {
-                    elements[i] = try elem.clone(alloc);
+                    elements[i] = elem;
                 }
                 break :blk .{ .tuple_literal = .{
-                    .dst = try tl.dst.clone(alloc),
+                    .dst = tl.dst,
                     .elements = elements,
                 } };
             },
             .gpu_launch => |gl| blk: {
                 const args = try alloc.alloc(TypedOperand, gl.args.len);
                 for (gl.args, 0..) |arg, i| {
-                    args[i] = try arg.clone(alloc);
+                    args[i] = arg;
                 }
                 break :blk .{ .gpu_launch = .{
                     .kernel = try alloc.dupe(u8, gl.kernel),
                     .args = args,
-                    .work_items = try gl.work_items.clone(alloc),
-                    .workgroup_size = if (gl.workgroup_size) |ws| try ws.clone(alloc) else null,
+                    .work_items = gl.work_items,
+                    .workgroup_size = gl.workgroup_size,
                     .sync = gl.sync,
                 } };
             },
             .workgroup_alloc => |wa| .{ .workgroup_alloc = .{
-                .dst = try wa.dst.clone(alloc),
-                .byte_count = try wa.byte_count.clone(alloc),
+                .dst = wa.dst,
+                .byte_count = wa.byte_count,
             } },
             .global_idx => |gi| .{ .global_idx = .{
-                .dst = try gi.dst.clone(alloc),
-                .axis = try gi.axis.clone(alloc),
+                .dst = gi.dst,
+                .axis = gi.axis,
             } },
             .local_idx => |li| .{ .local_idx = .{
-                .dst = try li.dst.clone(alloc),
-                .axis = try li.axis.clone(alloc),
+                .dst = li.dst,
+                .axis = li.axis,
             } },
             .field_store => |fs| .{ .field_store = .{
-                .instance = try fs.instance.clone(alloc),
+                .instance = fs.instance,
                 .field_index = fs.field_index,
-                .src = try fs.src.clone(alloc),
+                .src = fs.src,
             } },
             .field_load => |fl| .{ .field_load = .{
-                .dst = try fl.dst.clone(alloc),
-                .instance = try fl.instance.clone(alloc),
+                .dst = fl.dst,
+                .instance = fl.instance,
                 .field_index = fl.field_index,
             } },
             .class_alloc => |ca| .{ .class_alloc = .{
-                .dst = try ca.dst.clone(alloc),
+                .dst = ca.dst,
             } },
             .closure_create => |cc| blk: {
                 const captures = try alloc.alloc(TypedOperand, cc.captures.len);
                 for (cc.captures, 0..) |capture, i| {
-                    captures[i] = try capture.clone(alloc);
+                    captures[i] = capture;
                 }
                 break :blk .{ .closure_create = .{
-                    .dst = try cc.dst.clone(alloc),
+                    .dst = cc.dst,
                     .label = try alloc.dupe(u8, cc.label),
                     .captures = captures,
                 } };
             },
             .hash => |h| .{ .hash = .{
-                .dst = try h.dst.clone(alloc),
-                .src = try h.src.clone(alloc),
+                .dst = h.dst,
+                .src = h.src,
             } },
             .size_of => |so| .{ .size_of = .{
-                .dst = try so.dst.clone(alloc),
+                .dst = so.dst,
                 .operand_type = try so.operand_type.clone(alloc),
             } },
+            .value_param => |vp| .{
+                .value_param = .{
+                    .dst = vp.dst,
+                    .id = vp.id,
+                },
+            },
             .lir => |*lir| .{
                 .lir = try lir.clone(alloc),
             },
@@ -909,10 +819,8 @@ pub const Instruction = union(enum) {
             switch (define) {
                 .top => |top| {
                     top.operand = top.operand.withFunctionId(new_function_id);
-                    const top_type = type_store.get(top.type);
-                    const concrete_type = try top_type.substitute(bindings, type_store, alloc);
-                    defer concrete_type.deinit(alloc);
-                    top.type = try type_store.intern(concrete_type, alloc);
+                    const concrete_type = try type_store.substitute(top.type, bindings, alloc);
+                    top.type = concrete_type;
                 },
                 .local => {},
             }
@@ -924,27 +832,33 @@ pub const Instruction = union(enum) {
             switch (use) {
                 .top => |top| {
                     top.operand = top.operand.withFunctionId(new_function_id);
-                    const top_type = type_store.get(top.type);
-                    const concrete_type = try top_type.substitute(bindings, type_store, alloc);
-                    defer concrete_type.deinit(alloc);
-                    top.type = try type_store.intern(concrete_type, alloc);
+                    const concrete_type = try type_store.substitute(top.type, bindings, alloc);
+                    top.type = concrete_type;
                 },
                 .local => {},
             }
         }
 
         switch (instruction.*) {
+            .value_param => |vp| {
+                const value = bindings.get(vp.id) orelse return error.ExpectedBinding;
+                const dst_type = type_store.get(vp.dst.type);
+                instruction.* = .{ .lir = .{ .move = .{
+                    .dst = vp.dst,
+                    .src = .{ .constant = try value.coherce(dst_type, type_store.*, alloc) },
+                } } };
+            },
             .size_of => |*so| {
-                const concrete = try so.operand_type.substitute(bindings, type_store, alloc);
+                const tid = try type_store.intern(so.operand_type, alloc);
+                const concrete = try type_store.substitute(tid, bindings, alloc);
                 so.operand_type.deinit(alloc);
-                so.operand_type = concrete;
+                so.operand_type = type_store.get(concrete);
             },
             .lir => |*lir| switch (lir.*) {
                 .function_call => |*fc| {
-                    for (fc.type_args) |*arg| {
-                        const concrete = try type_store.get(arg.*).substitute(bindings, type_store, alloc);
-                        defer concrete.deinit(alloc);
-                        arg.* = try type_store.intern(concrete, alloc);
+                    for (fc.comptime_args) |*arg| {
+                        const concrete = try type_store.substitute(arg.*.type, bindings, alloc);
+                        arg.*.type = concrete;
                     }
                 },
                 .move => |*move| switch (move.src) {

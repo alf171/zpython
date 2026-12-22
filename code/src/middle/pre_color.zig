@@ -31,19 +31,18 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, type_store: *TypeStore, a
                 .lir => |lir| switch (lir) {
                     .function_return => |fr| {
                         if (fr.value) |src_op| {
+                            const rt = type_store.get(function.return_type);
                             const reg: TypedOperand = .{
-                                .operand = .{ .reg = abi.getFunctionReturn(function.return_type) },
-                                .type = try type_store.intern(function.return_type, alloc),
+                                .operand = .{ .reg = abi.getFunctionReturn(rt) },
+                                .type = function.return_type,
                             };
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                 .dst = reg,
-                                .src = .{
-                                    .top = try src_op.clone(alloc),
-                                },
+                                .src = .{ .top = src_op },
                             } } });
                             // emits branch with proper coloring
                             try new_instructions.append(alloc, .{ .lir = .{
-                                .function_return = .{ .value = try reg.clone(alloc) },
+                                .function_return = .{ .value = reg },
                             } });
                         } else {
                             // emits branch
@@ -89,7 +88,7 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, type_store: *TypeStore, a
                         if (fc.dst) |d| {
                             try new_instructions.append(alloc, .{ .lir = .{
                                 .move = .{
-                                    .dst = try d.clone(alloc),
+                                    .dst = d,
                                     .src = .{ .top = .{
                                         .operand = .{ .reg = abi.getFunctionReturn(type_store.get(d.type)) },
                                         .type = d.type,
@@ -105,7 +104,7 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, type_store: *TypeStore, a
                     const dst_type = type_store.get(fp.dst.type);
                     const reg = try abi.paramRegFor(fp.index, dst_type.toRegisterType(function.kind));
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                        .dst = try fp.dst.clone(alloc),
+                        .dst = fp.dst,
                         .src = .{ .top = .{
                             .operand = .{
                                 .reg = reg,

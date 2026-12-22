@@ -6,6 +6,7 @@ const TypeInfo = @import("types.zig").TypeInfo;
 const TypedOperand = @import("alloc.zig").TypedOperand;
 const TypeStore = @import("types.zig").TypeStore;
 const TypeId = @import("types.zig").TypeId;
+const TypeVarId = @import("types.zig").TypeVarId;
 const Operand = @import("alloc.zig").Operand;
 const RegisterType = @import("register.zig").RegisterType;
 const RegisterClass = @import("register.zig").RegisterClass;
@@ -155,6 +156,13 @@ pub const UnaryOp = enum {
     }
 };
 
+pub const RuntimeConstant = union(enum) {
+    f64: f64,
+    f32: f32,
+    integer: i64,
+    b16: u16,
+};
+
 pub const ConstValue = union(enum) {
     i64: i64,
     i32: i32,
@@ -165,7 +173,21 @@ pub const ConstValue = union(enum) {
     /// consider a dedicated type in future
     bf16: u16,
     char: u8,
+    /// first class types as values
+    type: TypeId,
     none,
+
+    pub fn toRuntimeConstant(self: @This()) !RuntimeConstant {
+        return switch (self) {
+            .i64, .i32, .bool, .char => .{ .integer = try self.valueAsIntImm() },
+            .none => .{ .integer = 0 },
+            .f64 => |f| .{ .f64 = f },
+            .f32 => |f| .{ .f32 = f },
+            .f16 => |v| .{ .b16 = @bitCast(v) },
+            .bf16 => |v| .{ .b16 = v },
+            else => unreachable,
+        };
+    }
 
     pub fn print(self: @This()) void {
         switch (self) {
@@ -174,6 +196,7 @@ pub const ConstValue = union(enum) {
             .f64, .f32, .f16, .bf16 => |f| std.debug.print("{}", .{f}),
             .char => |c| std.debug.print("{}", .{c}),
             .none => std.debug.print("none", .{}),
+            .type => |id| std.debug.print("type{d}", .{id}),
         }
     }
 
@@ -197,6 +220,7 @@ pub const ConstValue = union(enum) {
             .bf16 => .bf16,
             .char => .char,
             .none => .none,
+            .type => |id| .{ .meta_type = id },
         };
     }
 
@@ -206,7 +230,7 @@ pub const ConstValue = union(enum) {
             .i32 => |v| @intCast(v),
             .bool => |v| @intFromBool(v),
             .char => |v| @intCast(v),
-            .f64, .f32, .f16, .bf16, .none => return error.BadState,
+            .f64, .f32, .f16, .bf16, .none, .type => return error.BadState,
         };
     }
 
@@ -221,6 +245,7 @@ pub const ConstValue = union(enum) {
             .bool => |b| !b,
             .char => |c| c == 0,
             .none => false,
+            .type => unreachable,
         };
     }
     pub fn isOne(self: @This()) bool {
@@ -234,6 +259,7 @@ pub const ConstValue = union(enum) {
             .bool => |b| b,
             .char => |c| c == 1,
             .none => false,
+            .type => unreachable,
         };
     }
 
@@ -276,14 +302,36 @@ pub const ConstValue = union(enum) {
             else => return self,
         };
     }
+
+    pub fn toBits(self: @This()) u64 {
+        return switch (self) {
+            inline .i64, .f64 => |v| @bitCast(v),
+            inline .i32, .f32 => |v| @as(u32, @bitCast(v)),
+            .f16 => |v| @as(u16, @bitCast(v)),
+            .none => 0,
+            .bool => |b| @intFromBool(b),
+            inline .char, .bf16, .type => |v| v,
+        };
+    }
+
+    const Key = struct {
+        tag: std.meta.Tag(ConstValue),
+        bits: u64,
+    };
+
+    pub fn key(self: @This()) Key {
+        return .{
+            .tag = std.meta.activeTag(self),
+            .bits = self.toBits(),
+        };
+    }
 };
 
 pub const ValueRef = union(enum) {
     top: TypedOperand,
     constant: ConstValue,
 
-    pub fn toType(self: @This(), type_store: TypeStore, alloc: std.mem.Allocator) !TypeInfo {
-        _ = alloc;
+    pub fn toType(self: @This(), type_store: TypeStore) !TypeInfo {
         return switch (self) {
             .constant => |c| c.toType(),
             .top => |top| type_store.get(top.type),
@@ -297,20 +345,11 @@ pub const ValueRef = union(enum) {
         }
     }
 
-    pub fn clone(self: *const @This(), alloc: std.mem.Allocator) !@This() {
+    pub fn clone(self: *const @This()) !@This() {
         return switch (self.*) {
             .constant => |constant| .{ .constant = constant },
-            .top => |top| .{ .top = try top.clone(alloc) },
+            .top => |top| .{ .top = top },
         };
-    }
-
-    pub fn deinit(self: @This(), alloc: std.mem.Allocator) void {
-        _ = self;
-        _ = alloc;
-        // switch (self) {
-        //     .top => |top| top.type.deinit(alloc),
-        //     .constant => {},
-        // }
     }
 };
 

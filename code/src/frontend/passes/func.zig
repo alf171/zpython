@@ -7,6 +7,7 @@ const Program = @import("common").program.Program;
 const Instruction = @import("common").mir.Instruction;
 const TypeInfo = @import("common").types.TypeInfo;
 const TypeId = @import("common").types.TypeId;
+const ConstValue = @import("common").ir.ConstValue;
 const ValueRef = @import("common").ir.ValueRef;
 
 /// sets default params
@@ -60,9 +61,7 @@ fn rewriteFunction(
                         errdefer alloc.free(new_args);
 
                         // fill new_args
-                        for (fc.args, 0..) |arg, i| {
-                            new_args[i] = try arg.clone(alloc);
-                        }
+                        @memcpy(new_args[0..fc.args.len], fc.args);
                         for (params[fc.args.len..], fc.args.len..) |param, i| {
                             const default = param.default orelse {
                                 return error.ExpectedDefault;
@@ -77,7 +76,7 @@ fn rewriteFunction(
                             switch (default) {
                                 .immediate => |value| {
                                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                        .dst = try default_arg.clone(alloc),
+                                        .dst = default_arg,
                                         .src = .{ .constant = value },
                                     } } });
                                 },
@@ -86,7 +85,7 @@ fn rewriteFunction(
                                     errdefer alloc.free(elements);
 
                                     try new_instructions.append(alloc, .{ .array_literal = .{
-                                        .dst = try default_arg.clone(alloc),
+                                        .dst = default_arg,
                                         .elements = elements,
                                     } });
                                 },
@@ -100,13 +99,13 @@ fn rewriteFunction(
                                     .type = try program.type_store.intern(.{
                                         .instance = .{
                                             .class_id = class.id,
-                                            .args = try alloc.alloc(TypeId, 0),
+                                            .args = try alloc.alloc(ConstValue, 0),
                                         },
                                     }, alloc),
                                 };
 
                                 const args = try alloc.alloc(TypedOperand, 1);
-                                args[0] = try default_arg.clone(alloc);
+                                args[0] = default_arg;
 
                                 try new_instructions.append(alloc, .{
                                     .class_init = .{
@@ -115,18 +114,17 @@ fn rewriteFunction(
                                         .args = args,
                                     },
                                 });
-                                default_arg.deinit(alloc);
-                                new_args[i] = try string.clone(alloc);
+                                new_args[i] = string;
                             } else {
                                 new_args[i] = default_arg;
                             }
                         }
 
                         try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                            .dst = if (fc.dst) |dst| try dst.clone(alloc) else null,
+                            .dst = fc.dst,
                             .args = new_args,
                             .callee = try fc.callee.clone(alloc),
-                            .type_args = try alloc.dupe(TypeId, fc.type_args),
+                            .comptime_args = try alloc.dupe(ConstValue, fc.comptime_args),
                         } } });
                         instruction.deinit(alloc);
                     },

@@ -54,25 +54,25 @@ fn lowerFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.All
                                     .operand = temp,
                                     .type = try type_store.intern(.any, alloc),
                                 },
-                                .src = .{ .top = try copy.dst.clone(alloc) },
+                                .src = .{ .top = copy.dst },
                             } } });
                             try used.put(copy.dst.operand, temp);
                             function.next_temp += 1;
                             // emit the original instruction too
                             const src = if (used.get(copy.src)) |entry| entry orelse copy.src else copy.src;
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                .dst = try copy.dst.clone(alloc),
+                                .dst = copy.dst,
                                 .src = .{ .top = .{ .operand = src, .type = copy.dst.type } },
                             } } });
                         } else if (used.get(copy.src)) |entry| {
                             const temp = entry orelse copy.src;
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                .dst = try copy.dst.clone(alloc),
+                                .dst = copy.dst,
                                 .src = .{ .top = .{ .operand = temp, .type = copy.dst.type } },
                             } } });
                         } else {
                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                .dst = try copy.dst.clone(alloc),
+                                .dst = copy.dst,
                                 .src = .{
                                     .top = .{ .operand = copy.src, .type = copy.dst.type },
                                 },

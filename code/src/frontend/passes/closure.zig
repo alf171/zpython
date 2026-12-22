@@ -88,8 +88,8 @@ fn rewriteFunction(
                 // we'll hardcode 8 for now to avoid generics
                 .load_capture => |lc| {
                     try new_instructions.append(alloc, .{ .lir = .{ .load_offset = .{
-                        .dst = try lc.dst.clone(alloc),
-                        .src = try lc.env.clone(alloc),
+                        .dst = lc.dst,
+                        .src = lc.env,
                         .offset = .{ .constant = .{ .i64 = @intCast((lc.index + 1) * 8) } },
                     } } });
                     instruction.deinit(alloc);
@@ -99,7 +99,7 @@ fn rewriteFunction(
                     try known_targets.put(cc.dst.operand, try alloc.dupe(u8, cc.label));
                     if (cc.captures.len == 0) {
                         try new_instructions.append(alloc, .{ .lir = .{ .function_ref = .{
-                            .dst = try cc.dst.clone(alloc),
+                            .dst = cc.dst,
                             .label = try alloc.dupe(u8, cc.label),
                         } } });
                         instruction.deinit(alloc);
@@ -120,7 +120,7 @@ fn rewriteFunction(
                         },
                     });
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                        .dst = try cc.dst.clone(alloc),
+                        .dst = cc.dst,
                         .callee = .{
                             .direct = try alloc.dupe(u8, "arena_malloc"),
                         },
@@ -135,14 +135,14 @@ fn rewriteFunction(
                         .label = try alloc.dupe(u8, cc.label),
                     } } });
                     try new_instructions.append(alloc, .{ .lir = .{ .store_offset = .{
-                        .dst = try cc.dst.clone(alloc),
-                        .src = try closure_fn.clone(alloc),
+                        .dst = cc.dst,
+                        .src = closure_fn,
                         .offset = .{ .constant = .{ .i64 = 0 } },
                     } } });
                     for (cc.captures, 0..) |capture, i| {
                         try new_instructions.append(alloc, .{ .lir = .{ .store_offset = .{
-                            .dst = try cc.dst.clone(alloc),
-                            .src = try capture.clone(alloc),
+                            .dst = cc.dst,
+                            .src = capture,
                             .offset = .{ .constant = .{ .i64 = @intCast((i + 1) * 8) } },
                         } } });
                     }
@@ -158,11 +158,11 @@ fn rewriteFunction(
                         if (target.captures.items.len == 0) {
                             const args = try alloc.alloc(TypedOperand, cc.args.len);
                             for (cc.args, 0..) |arg, i| {
-                                args[i] = try arg.clone(alloc);
+                                args[i] = arg;
                             }
 
                             try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                                .dst = if (cc.dst) |dst| try dst.clone(alloc) else null,
+                                .dst = cc.dst,
                                 .callee = .{ .direct = try alloc.dupe(u8, target.label) },
                                 .args = args,
                             } } });
@@ -176,17 +176,17 @@ fn rewriteFunction(
                     };
 
                     try new_instructions.append(alloc, .{ .lir = .{ .load_offset = .{
-                        .dst = try fn_ptr.clone(alloc),
-                        .src = try cc.callee.clone(alloc),
+                        .dst = fn_ptr,
+                        .src = cc.callee,
                         .offset = .{ .constant = .{ .i64 = 0 } },
                     } } });
                     const args = try alloc.alloc(TypedOperand, cc.args.len + 1);
-                    args[0] = try cc.callee.clone(alloc);
+                    args[0] = cc.callee;
                     for (cc.args, 0..) |arg, i| {
-                        args[i + 1] = try arg.clone(alloc);
+                        args[i + 1] = arg;
                     }
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                        .dst = if (cc.dst) |dst| try dst.clone(alloc) else null,
+                        .dst = cc.dst,
                         .callee = .{ .indirect = fn_ptr },
                         .args = args,
                     } } });

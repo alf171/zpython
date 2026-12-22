@@ -33,35 +33,25 @@ pub const LocalValues = struct {
         return .{ .map = .init(alloc) };
     }
 
-    pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
-        var it = self.map.valueIterator();
-        while (it.next()) |value| {
-            value.deinit(alloc);
-        }
+    pub fn deinit(self: *@This()) void {
         self.map.deinit();
     }
 
     pub fn clone(self: *@This(), alloc: std.mem.Allocator) !LocalValues {
         var cloned: LocalValues = .init(alloc);
-        errdefer cloned.deinit(alloc);
+        errdefer cloned.deinit();
 
         var it = self.map.iterator();
         while (it.next()) |entry| {
-            const value = try entry.value_ptr.*.clone(alloc);
-            cloned.map.put(entry.key_ptr.*, value) catch |err| {
-                value.deinit(alloc);
-                return err;
-            };
+            const value = entry.value_ptr.*;
+            try cloned.map.put(entry.key_ptr.*, value);
         }
 
         return cloned;
     }
 
-    pub fn clear(self: *@This(), alloc: std.mem.Allocator) void {
-        var it = self.map.valueIterator();
-        while (it.next()) |entry| {
-            entry.deinit(alloc);
-        }
+    /// TODO: deprecate
+    pub fn clear(self: *@This()) void {
         self.map.clearRetainingCapacity();
     }
 };
@@ -92,31 +82,25 @@ pub const LocalScope = struct {
             }
             self.locals_by_name.deinit();
         }
-        self.local_values.deinit(alloc);
+        self.local_values.deinit();
         for (self.locals.items) |local| {
-            // local.type.deinit(alloc);
             alloc.free(local.name);
         }
         self.locals.deinit(alloc);
     }
 
-    pub fn restoreLocalValues(self: *@This(), locals: *const LocalValues, alloc: std.mem.Allocator) !void {
-        self.local_values.clear(alloc);
+    pub fn restoreLocalValues(self: *@This(), locals: *const LocalValues) !void {
+        self.local_values.clear();
 
         var it = locals.map.iterator();
         while (it.next()) |entry| {
-            const value = try entry.value_ptr.*.clone(alloc);
-            self.local_values.map.put(entry.key_ptr.*, value) catch |err| {
-                value.deinit(alloc);
-                return err;
-            };
+            const value = entry.value_ptr.*;
+            try self.local_values.map.put(entry.key_ptr.*, value);
         }
     }
 
-    pub fn putLocalValues(self: *@This(), local: LocalId, value: TypedOperand, alloc: std.mem.Allocator) !void {
-        if (try self.local_values.map.fetchPut(local, value)) |previous| {
-            previous.value.deinit(alloc);
-        }
+    pub fn putLocalValues(self: *@This(), local: LocalId, value: TypedOperand) !void {
+        try self.local_values.map.put(local, value);
     }
 
     pub fn getOrCreateLocal(self: *@This(), name: []const u8, type_info: ?TypeInfo, type_store: *TypeStore, alloc: std.mem.Allocator) !LocalId {
@@ -178,7 +162,7 @@ pub const IrBuilder = struct {
     current_file: ?[]const u8,
 
     pub fn init(origin: FunctionType, module_id: ModuleId, module_name: []const u8, alloc: std.mem.Allocator) !IrBuilder {
-        const program = try Program.init(module_id, module_name, alloc);
+        const program: Program = try .init(module_id, module_name, alloc);
         var scopes: ArrayList(LocalScope) = .empty;
         try scopes.append(alloc, .init(null, alloc));
 

@@ -58,7 +58,7 @@ pub fn walkLoop(
     alloc: std.mem.Allocator,
 ) !void {
     var before_values = try ir_builder.currentScope().local_values.clone(alloc);
-    defer before_values.deinit(alloc);
+    defer before_values.deinit();
 
     const condition_block = try ir_builder.newBlock(alloc);
     const body_block = try ir_builder.newBlock(alloc);
@@ -71,9 +71,9 @@ pub fn walkLoop(
     try ir_builder.addSuccessor(entry_block, condition_block, alloc);
 
     ir_builder.setCurrentBlock(condition_block);
-    ir_builder.currentScope().local_values.clear(alloc);
+    ir_builder.currentScope().local_values.clear();
     var loop_values: LocalValues = .init(alloc);
-    defer loop_values.deinit(alloc);
+    defer loop_values.deinit();
     var loop_phis: ArrayList(LoopPhi) = .empty;
     defer loop_phis.deinit(alloc);
 
@@ -86,7 +86,7 @@ pub fn walkLoop(
         var inputs = try alloc.alloc(PhiInput, 2);
         inputs[0] = .{
             .pred = entry_block,
-            .value = try before_val.clone(alloc),
+            .value = before_val,
         };
         inputs[1] = .{
             .pred = entry_block,
@@ -104,8 +104,8 @@ pub fn walkLoop(
             .dst = dst,
             .inputs = inputs,
         } }, alloc);
-        try ir_builder.currentScope().putLocalValues(local, try dst.clone(alloc), alloc);
-        try loop_values.map.put(local, try dst.clone(alloc));
+        try ir_builder.currentScope().putLocalValues(local, dst);
+        try loop_values.map.put(local, dst);
         try loop_phis.append(alloc, .{
             .local = local,
             .phi_inputs = inputs,
@@ -118,7 +118,7 @@ pub fn walkLoop(
         var inputs = try alloc.alloc(PhiInput, 2);
         inputs[0] = .{
             .pred = entry_block,
-            .value = try carry.initial.clone(alloc),
+            .value = carry.initial,
         };
         inputs[1] = .{
             .pred = entry_block,
@@ -186,7 +186,7 @@ pub fn walkLoop(
     // body block
     ir_builder.setCurrentBlock(body_block);
     // naively restore since we dont support walrus
-    try ir_builder.currentScope().restoreLocalValues(&loop_values, alloc);
+    try ir_builder.currentScope().restoreLocalValues(&loop_values);
 
     {
         try ir_builder.loop_stack.append(alloc, .{
@@ -200,12 +200,12 @@ pub fn walkLoop(
 
     const backedge_block = ir_builder.current_block;
     var body_values = try ir_builder.currentScope().local_values.clone(alloc);
-    defer body_values.deinit(alloc);
+    defer body_values.deinit();
     for (loop_phis.items) |loop_phi| {
         const value = body_values.map.get(loop_phi.local) orelse loop_phi.dst;
         loop_phi.phi_inputs[1] = .{
             .pred = backedge_block,
-            .value = try value.clone(alloc),
+            .value = value,
         };
     }
 
@@ -213,7 +213,7 @@ pub fn walkLoop(
         const value = carry.next orelse return error.CarryNotSet;
         carry.inputs[1] = .{
             .pred = backedge_block,
-            .value = try value.clone(alloc),
+            .value = value,
         };
     }
 
@@ -225,7 +225,7 @@ pub fn walkLoop(
     // exit block
     ir_builder.setCurrentBlock(exit_block);
     // naively restore since we dont support walrus
-    try ir_builder.currentScope().restoreLocalValues(&loop_values, alloc);
+    try ir_builder.currentScope().restoreLocalValues(&loop_values);
     if (orelse_) |orelse_val| {
         _ = try walkStmtList(orelse_val, ir_builder, alloc);
     }

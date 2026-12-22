@@ -256,20 +256,6 @@ pub const TypedOperand = struct {
         return self.operand.equal(other.operand);
     }
 
-    /// clone type since it can be heap allocated
-    /// FIXME: not case anymore with interning
-    pub fn clone(self: @This(), alloc: std.mem.Allocator) !@This() {
-        // return .{ .operand = self.operand, .type = try self.type.clone(alloc) };
-        _ = alloc;
-        return self;
-    }
-
-    pub fn deinit(self: @This(), alloc: std.mem.Allocator) void {
-        _ = self;
-        _ = alloc;
-        // self.type.deinit(alloc);
-    }
-
     pub fn replaceType(self: *@This(), t: TypeInfo, type_store: *TypeStore, alloc: std.mem.Allocator) !void {
         defer t.deinit(alloc);
         self.type = try type_store.intern(t, alloc);

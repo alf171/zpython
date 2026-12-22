@@ -348,10 +348,13 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
             try parseTypeAnnotation(annotation, ir_builder, alloc)
         else instance: {
             const class = ir_builder.getClass(class_id.?);
-            const instance_args = try alloc.alloc(TypeId, class.kind.record.type_params.len);
+            const instance_args = try alloc.alloc(ConstValue, class.kind.record.type_params.len);
 
             for (class.kind.record.type_params, 0..) |type_param, type_i| {
-                instance_args[type_i] = try ir_builder.program.type_store.intern(.{ .type_variable = type_param.id }, alloc);
+                instance_args[type_i] = .{ .type = try ir_builder.program.type_store.intern(.{ .type_variable = .{
+                    .id = type_param.id,
+                    .name = type_param.name,
+                } }, alloc) };
             }
             break :instance .{ .instance = .{
                 .class_id = class_id.?,
@@ -392,6 +395,7 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
     // return type
     const returns = c.PyObject_GetAttrString(stmt, "returns");
     const return_type = try parseTypeAnnotation(returns, ir_builder, alloc);
+    defer return_type.deinit(alloc);
 
     // append class name onto its methods
     const definition_name = if (class_id) |id| blk: {
@@ -408,7 +412,7 @@ fn declareFuncDef(stmt: *PyObject, ir_builder: *IrBuilder, class_id: ?ClassId, a
         ir_builder.current_module_name,
         try params.toOwnedSlice(alloc),
         try type_params.toOwnedSlice(alloc),
-        return_type,
+        try ir_builder.program.type_store.intern(return_type, alloc),
         ir_builder.function_origin,
         kind,
         decorators.@"inline",
@@ -449,7 +453,10 @@ pub fn parseTypeAnnotation(
         if (std.mem.eql(u8, annotation_name, "bf16")) return .bf16;
         if (std.mem.eql(u8, annotation_name, "char")) return .char;
         if (ir_builder.getActiveParmType(annotation_name)) |param_type| {
-            return .{ .type_variable = param_type.id };
+            return .{ .type_variable = .{
+                .id = param_type.id,
+                .name = param_type.name,
+            } };
         }
         if (ir_builder.findClass(annotation_name)) |class| {
             switch (class.kind) {
@@ -463,13 +470,14 @@ pub fn parseTypeAnnotation(
             }
             return .{ .instance = .{
                 .class_id = class.id,
-                .args = try alloc.alloc(TypeVarId, 0),
+                .args = try alloc.alloc(ConstValue, 0),
             } };
         }
-        if (ir_builder.currentFunction().findTypeParam(annotation_name)) |type_param| {
-            return .{
-                .type_variable = type_param.id,
-            };
+        if (ir_builder.currentFunction().findComptimeParam(annotation_name)) |type_param| {
+            return .{ .type_variable = .{
+                .id = type_param.id,
+                .name = type_param.name,
+            } };
         }
         diagnostics.report(annotation, ir_builder.current_file, "invalid type '{s}'", .{annotation_id});
         return error.DiagnosticReported;
@@ -534,17 +542,12 @@ pub fn parseTypeAnnotation(
 
                 if (arity == 0) return error.InvalidTypeArgCount;
 
-                const args = try alloc.alloc(TypeVarId, arity);
-                var initialized: usize = 0;
-                // errdefer {
-                //     for (args[0..initialized]) |arg| arg.deinit(alloc);
-                //     alloc.free(args);
-                // }
+                const args = try alloc.alloc(ConstValue, arity);
+
                 if (arity == 1) {
                     const arg = try parseTypeAnnotation(slice_obj, ir_builder, alloc);
                     defer arg.deinit(alloc);
-                    args[0] = try ir_builder.program.type_store.intern(arg, alloc);
-                    initialized = 1;
+                    args[0] = .{ .type = try ir_builder.program.type_store.intern(arg, alloc) };
                 } else {
                     if (!std.mem.eql(u8, getPyType(slice_obj), "Tuple")) {
                         return error.InvalidGenericsState;
@@ -558,8 +561,7 @@ pub fn parseTypeAnnotation(
                         std.debug.assert(elt != null);
                         const arg = try parseTypeAnnotation(elt, ir_builder, alloc);
                         defer arg.deinit(alloc);
-                        args[i] = try ir_builder.program.type_store.intern(arg, alloc);
-                        initialized += 1;
+                        args[i] = .{ .type = try ir_builder.program.type_store.intern(arg, alloc) };
                     }
                 }
 
@@ -595,7 +597,7 @@ pub fn parseTypeAnnotation(
         };
         return .{ .instance = .{
             .class_id = class.id,
-            .args = try alloc.alloc(TypeVarId, 0),
+            .args = try alloc.alloc(ConstValue, 0),
         } };
     } else if (std.mem.eql(u8, kind, "BinOp")) {
         const left_obj = c.PyObject_GetAttrString(annotation, "left");
@@ -616,23 +618,42 @@ pub fn parseTypeAnnotation(
     return error.NotImpl;
 }
 
-pub fn parseTypeArgs(
+pub fn parseComptimeArgs(
     slice: *PyObject,
     ir_builder: *IrBuilder,
     alloc: std.mem.Allocator,
-) ![]TypeId {
-    var args: ArrayList(TypeId) = .empty;
-    errdefer args.deinit(alloc);
-
+) ![]ConstValue {
+    // Tuple(elts=[Name(id='i32', ctx=Load()), Constant(value=6)], ctx=Load())
     if (std.mem.eql(u8, getPyType(slice), "Tuple")) {
-        return error.NotImpl;
-    } else {
-        const t = try parseTypeAnnotation(slice, ir_builder, alloc);
-        defer t.deinit(alloc);
-        try args.append(alloc, try ir_builder.program.type_store.intern(t, alloc));
+        const elements = PyObject.GetAttrString(slice, "elts");
+        const count: usize = @intCast(c.PyList_Size(elements));
+        const args = try alloc.alloc(ConstValue, count);
+        for (0..count) |i| {
+            const element = c.PyList_GetItem(elements, @intCast(i));
+            args[i] = try parseComptimeArg(element, ir_builder, alloc);
+        }
+        return args;
     }
 
-    return try args.toOwnedSlice(alloc);
+    const t = try parseComptimeArg(slice, ir_builder, alloc);
+    return alloc.dupe(ConstValue, &.{t});
+}
+
+pub fn parseComptimeArg(
+    slice: *PyObject,
+    ir_builder: *IrBuilder,
+    alloc: std.mem.Allocator,
+) !ConstValue {
+    if (std.mem.eql(u8, getPyType(slice), "Constant")) {
+        const value_obj = PyObject.GetAttrString(slice, "value");
+        std.debug.assert(value_obj != null);
+        const parsed = try parseConstant(value_obj, null, &ir_builder.program.type_store, alloc);
+        return parsed.immediate;
+    }
+
+    const t = try parseTypeAnnotation(slice, ir_builder, alloc);
+    defer t.deinit(alloc);
+    return .{ .type = try ir_builder.program.type_store.intern(t, alloc) };
 }
 
 pub fn getSubscriberType(annotation: *PyObject, irBuilder: *IrBuilder) !SubscriberTypes {
@@ -654,7 +675,7 @@ pub fn getSubscriberType(annotation: *PyObject, irBuilder: *IrBuilder) !Subscrib
     return error.DiagnosticReported;
 }
 
-// ClassDef(name='MiniTorch', type_params=[ TypeVar(name='T')], body=[...])
+// ClassDef(name='MiniTorch', type_params=[ TypeVar(name='T'), TypeVar(name='N', bound=Name(id='i32', ctx=Load()))], body=[...])
 pub fn parseTypeParams(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.Allocator) ![]TypeParam {
     const type_params = PyObject.GetAttrString(stmt, "type_params");
     std.debug.assert(type_params != null);
@@ -669,9 +690,19 @@ pub fn parseTypeParams(stmt: *PyObject, ir_builder: *IrBuilder, alloc: std.mem.A
         const name = PyObject.PyUnicode_AsUTF8(name_obj);
         std.debug.assert(name != null);
 
+        const bound = PyObject.GetAttrString(type_param, "bound");
+        std.debug.assert(bound != null);
+
+        const value_type: ?TypeId = if (bound != c.Py_None()) blk: {
+            const t = try parseTypeAnnotation(bound, ir_builder, alloc);
+            defer t.deinit(alloc);
+            break :blk try ir_builder.program.type_store.intern(t, alloc);
+        } else null;
+
         result[i] = .{
             .name = try alloc.dupe(u8, std.mem.span(name)),
             .id = ir_builder.nextTypeVarId(),
+            .value_type = value_type,
         };
     }
     return result;

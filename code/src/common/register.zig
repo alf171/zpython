@@ -78,7 +78,8 @@ pub const RegisterClasses = struct {
                 std.debug.print("\n", .{});
                 return error.CantFindRegisterClass;
             },
-            else => unreachable,
+            .unknown => return error.UnknownOperand,
+            // else => unreachable,
         };
     }
 };

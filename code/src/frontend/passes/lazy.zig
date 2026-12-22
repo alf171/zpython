@@ -48,8 +48,8 @@ fn rewriteFunction(
             switch (instruction.*) {
                 .range => |r| {
                     try producers.put(.{ .operand = r.dst.operand }, .{ .range = .{
-                        .start = try r.start.clone(alloc),
-                        .end = try r.end.clone(alloc),
+                        .start = r.start,
+                        .end = r.end,
                     } });
                     instruction.deinit(alloc);
                 },
@@ -66,7 +66,7 @@ fn rewriteFunction(
                         .range => |range| {
                             try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                                 .dst = s.dst,
-                                .lhs = try range.start.clone(alloc),
+                                .lhs = range.start,
                                 .op = .{ .bop = .add },
                                 .rhs = s.index,
                             } } });
@@ -83,9 +83,9 @@ fn rewriteFunction(
                         .range => |range| {
                             try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                                 .dst = l.dst,
-                                .lhs = try range.end.clone(alloc),
+                                .lhs = range.end,
                                 .op = .{ .bop = .sub },
-                                .rhs = try range.start.clone(alloc),
+                                .rhs = range.start,
                             } } });
                         },
                     }
@@ -151,7 +151,7 @@ test "range behaves lazily" {
     try block0.instructions.append(alloc, .{
         .len = .{
             .dst = .{ .operand = n, .type = .i64 },
-            .src = try range.clone(alloc),
+            .src = range,
         },
     });
     const i = program.main.nextTemp();
@@ -166,8 +166,8 @@ test "range behaves lazily" {
     try block0.instructions.append(alloc, .{
         .subscript = .{
             .dst = .{ .operand = i, .type = .any },
-            .src = try range.clone(alloc),
-            .index = try index.clone(alloc),
+            .src = range,
+            .index = index,
         },
     });
     try rewrite(&program, alloc);

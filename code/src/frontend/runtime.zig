@@ -19,7 +19,7 @@ pub fn insertReturn(program: *Program, alloc: std.mem.Allocator) !void {
             .src = .{ .constant = .{ .i32 = 0 } },
         } } });
         try block.instructions.append(alloc, .{ .lir = .{ .function_return = .{
-            .value = try status.clone(alloc),
+            .value = status,
         } } });
     }
 }

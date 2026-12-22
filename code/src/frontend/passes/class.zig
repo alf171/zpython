@@ -49,24 +49,23 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                     // after generics, this will become malloc
                     // we dont know size until after generics
                     try new_instructions.append(alloc, .{ .class_alloc = .{
-                        .dst = try ci.dst.clone(alloc),
+                        .dst = ci.dst,
                     } });
                     // call __init__
                     var new_function_args: ArrayList(TypedOperand) = .empty;
-                    try new_function_args.append(alloc, try ci.dst.clone(alloc));
-                    for (ci.args) |arg| {
-                        try new_function_args.append(
-                            alloc,
-                            try arg.clone(alloc),
-                        );
-                    }
-                    try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                        .dst = null,
-                        .callee = .{
-                            .direct = try alloc.dupe(u8, method.function_label),
+                    try new_function_args.append(alloc, ci.dst);
+                    try new_function_args.appendSlice(alloc, ci.args);
+                    try new_instructions.append(alloc, .{
+                        .lir = .{
+                            .function_call = .{
+                                .dst = null,
+                                .callee = .{
+                                    .direct = try alloc.dupe(u8, method.function_label),
+                                },
+                                .args = try new_function_args.toOwnedSlice(alloc),
+                            },
                         },
-                        .args = try new_function_args.toOwnedSlice(alloc),
-                    } } });
+                    });
                     instruction.deinit(alloc);
                 },
                 // dst <- src[index]
@@ -86,17 +85,13 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                     };
 
                     var arguments = try alloc.alloc(TypedOperand, 2);
-                    errdefer {
-                        for (arguments) |*arg| {
-                            arg.deinit(alloc);
-                        }
-                    }
-                    arguments[0] = try s.src.clone(alloc);
-                    arguments[1] = try s.index.clone(alloc);
+                    errdefer alloc.free(arguments);
+                    arguments[0] = s.src;
+                    arguments[1] = s.index;
 
                     try new_instructions.append(alloc, .{ .lir = .{
                         .function_call = .{
-                            .dst = try s.dst.clone(alloc),
+                            .dst = s.dst,
                             .callee = .{
                                 .direct = try alloc.dupe(u8, method.function_label),
                             },
@@ -119,15 +114,11 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                     };
 
                     var arguments = try alloc.alloc(TypedOperand, 3);
-                    errdefer {
-                        for (arguments) |*arg| {
-                            arg.deinit(alloc);
-                        }
-                    }
-                    arguments[0] = try ss.target.clone(alloc);
-                    arguments[1] = try ss.index.clone(alloc);
+                    errdefer alloc.free(arguments);
+                    arguments[0] = ss.target;
+                    arguments[1] = ss.index;
                     arguments[2] = switch (ss.src) {
-                        .top => |top| try top.clone(alloc),
+                        .top => |top| top,
                         .constant => |c| blk: {
                             const tmp: TypedOperand = .{
                                 .operand = function.nextTemp(),
@@ -164,15 +155,11 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                     };
 
                     var arguments = try alloc.alloc(TypedOperand, 1);
-                    errdefer {
-                        for (arguments) |*arg| {
-                            arg.deinit(alloc);
-                        }
-                    }
-                    arguments[0] = try l.src.clone(alloc);
+                    errdefer alloc.free(arguments);
+                    arguments[0] = l.src;
 
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                        .dst = try l.dst.clone(alloc),
+                        .dst = l.dst,
                         .callee = .{
                             .direct = try alloc.dupe(u8, method.function_label),
                         },
@@ -224,8 +211,8 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                                 }
 
                                 // replace + with __add__(self, other)
-                                try arguments.append(alloc, try receiver.clone(alloc));
-                                try arguments.append(alloc, try argument.clone(alloc));
+                                try arguments.append(alloc, receiver);
+                                try arguments.append(alloc, argument);
                                 break :blk .{
                                     .method = method,
                                     .arguments = arguments,
@@ -244,7 +231,7 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                                 .type = try program.type_store.intern(.bool, alloc),
                             }
                         else
-                            try bop.dst.clone(alloc);
+                            bop.dst;
 
                         try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                             .dst = call_dst,
@@ -257,8 +244,8 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                         if (negate) {
                             try new_instructions.append(alloc, .{
                                 .lir = .{ .select = .{
-                                    .dst = try bop.dst.clone(alloc),
-                                    .condition = try call_dst.clone(alloc),
+                                    .dst = bop.dst,
+                                    .condition = call_dst,
                                     .if_value = .{ .constant = .{ .bool = false } },
                                     .else_value = .{ .constant = .{ .bool = true } },
                                 } },
@@ -284,9 +271,9 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
                             return error.MissingUnaryOp;
                         };
                         try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                            .dst = try uop.dst.clone(alloc),
+                            .dst = uop.dst,
                             .callee = .{ .direct = try alloc.dupe(u8, method.function_label) },
-                            .args = try alloc.dupe(TypedOperand, &.{try uop.src.clone(alloc)}),
+                            .args = try alloc.dupe(TypedOperand, &.{uop.src}),
                         } } });
                         instruction.deinit(alloc);
                     },
@@ -339,7 +326,7 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                         },
                     });
                     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                        .dst = try ca.dst.clone(alloc),
+                        .dst = ca.dst,
                         .callee = .{
                             .direct = try alloc.dupe(u8, "arena_malloc"),
                         },
@@ -358,9 +345,9 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                     const offset = try class.kind.record.resolveOffset(instance, fs.field_index, program, alloc);
                     try new_instructions.append(alloc, .{ .lir = .{
                         .store_offset = .{
-                            .dst = try fs.instance.clone(alloc),
+                            .dst = fs.instance,
                             .offset = .{ .constant = .{ .i64 = @intCast(offset) } },
-                            .src = try fs.src.clone(alloc),
+                            .src = fs.src,
                         },
                     } });
                     instruction.deinit(alloc);
@@ -374,11 +361,11 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                     const offset = try class.kind.record.resolveOffset(instance, fl.field_index, program, alloc);
                     try new_instructions.append(alloc, .{ .lir = .{
                         .load_offset = .{
-                            .dst = try fl.dst.clone(alloc),
+                            .dst = fl.dst,
                             .offset = .{
                                 .constant = .{ .i64 = @intCast(offset) },
                             },
-                            .src = try fl.instance.clone(alloc),
+                            .src = fl.instance,
                         },
                     } });
                     instruction.deinit(alloc);

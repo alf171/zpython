@@ -86,10 +86,10 @@ fn rewriteFunction(
                                                 return error.InvalidFunction;
                                             };
 
-                                            var src = try old_src.clone(alloc);
+                                            var src = old_src;
                                             src.operand = mapped_src;
                                             try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                                                .dst = try dst.clone(alloc),
+                                                .dst = dst,
                                                 .src = .{ .top = src },
                                             } } });
                                             continue;

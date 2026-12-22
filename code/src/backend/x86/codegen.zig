@@ -75,9 +75,9 @@ fn emitFunction(
                     switch (m.src) {
                         .constant => |c| {
                             const dst = try abi.regFor(m.dst.operand);
-                            switch (c) {
-                                .i32, .i64, .char, .bool => {
-                                    try out.print(alloc, "\tmovq ${d}, %{s}\n", .{ try c.valueAsIntImm(), dst });
+                            switch (try c.toRuntimeConstant()) {
+                                .integer => |imm| {
+                                    try out.print(alloc, "\tmovq ${d}, %{s}\n", .{ imm, dst });
                                 },
                                 .f64 => |f| {
                                     const gp_scratch_reg = try abi.scratchReg(0, .gp);
@@ -91,18 +91,9 @@ fn emitFunction(
                                     try out.print(alloc, "\tmovl ${d}, %{s}\n", .{ bits, reg32(gp_scratch_reg) });
                                     try out.print(alloc, "\tmovd %{s}, %{s}\n", .{ reg32(gp_scratch_reg), dst });
                                 },
-                                .f16 => |f| {
-                                    const bits: u16 = @bitCast(f);
+                                .b16 => |bits| {
                                     try out.print(alloc, "\tmovl ${d}, %{s}\n", .{ bits, reg32(dst) });
                                 },
-                                .bf16 => |bits| {
-                                    try out.print(alloc, "\tmovl ${d}, %{s}\n", .{ bits, reg32(dst) });
-                                },
-                                .none => try out.print(alloc, "\tmovq $0, %{s}\n", .{dst}),
-                                // else => |e| {
-                                //     std.debug.print("cant handle {s}\n", .{@tagName(e)});
-                                //     return error.NotImpl;
-                                // },
                             }
                         },
                         .top => |src_top| {

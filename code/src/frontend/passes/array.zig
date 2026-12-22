@@ -29,7 +29,7 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                 .size_of => |so| {
                     const bytes = try so.operand_type.sizeOfType(type_store.*);
                     try new_instructions.append(alloc, .{ .lir = .{ .move = .{
-                        .dst = try so.dst.clone(alloc),
+                        .dst = so.dst,
                         .src = .{ .constant = .{ .i64 = @intCast(bytes) } },
                     } } });
                 },
@@ -53,8 +53,8 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                         .dst = array_size,
                         .op = .{ .bop = .mul },
-                        .lhs = try aa.len.clone(alloc),
-                        .rhs = try elem_size.clone(alloc),
+                        .lhs = aa.len,
+                        .rhs = elem_size,
                     } } });
                     const byte_count: TypedOperand = .{
                         .operand = function.nextTemp(),
@@ -73,12 +73,12 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                     try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                         .dst = byte_count,
                         .op = .{ .bop = .add },
-                        .lhs = try eight.clone(alloc),
-                        .rhs = try array_size.clone(alloc),
+                        .lhs = eight,
+                        .rhs = array_size,
                     } } });
                     // 8 + aa.elements.len * try elem_type.sizeOfType();
-                    const byte_count_ref: ValueRef = .{ .top = try byte_count.clone(alloc) };
-                    const array_length_ref: ValueRef = .{ .top = try aa.len.clone(alloc) };
+                    const byte_count_ref: ValueRef = .{ .top = byte_count };
+                    const array_length_ref: ValueRef = .{ .top = aa.len };
                     try lowerArrayAlloc(
                         function,
                         aa.dst,
@@ -118,7 +118,7 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                                 };
                                 try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                                     .dst = src,
-                                    .src = .{ .top = try top.clone(alloc) },
+                                    .src = .{ .top = top },
                                 } } });
                                 break :blk .{ .top = src };
                             },
@@ -170,7 +170,7 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                     if (elem_size == 1) {
                         try new_instructions.append(alloc, .{ .lir = .{ .move = .{
                             .dst = scaled,
-                            .src = .{ .top = try s.index.clone(alloc) },
+                            .src = .{ .top = s.index },
                         } } });
                     }
                     // scaled = index * element_size
@@ -186,7 +186,7 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                         try new_instructions.append(alloc, .{ .lir = .{ .binop = .{
                             .dst = scaled,
                             .op = .{ .bop = .mul },
-                            .lhs = try s.index.clone(alloc),
+                            .lhs = s.index,
                             .rhs = element_size,
                         } } });
                     }
@@ -207,9 +207,9 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                     } } });
                     try new_instructions.append(alloc, .{ .lir = .{
                         .load_offset = .{
-                            .dst = try s.dst.clone(alloc),
-                            .src = try s.src.clone(alloc),
-                            .offset = .{ .top = try offset.clone(alloc) },
+                            .dst = s.dst,
+                            .src = s.src,
+                            .offset = .{ .top = offset },
                         },
                     } });
                     instruction.deinit(alloc);
@@ -221,8 +221,8 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                         continue;
                     }
                     try new_instructions.append(alloc, .{ .lir = .{ .load_offset = .{
-                        .dst = try l.dst.clone(alloc),
-                        .src = try l.src.clone(alloc),
+                        .dst = l.dst,
+                        .src = l.src,
                         .offset = .{ .constant = .{ .i64 = 0 } },
                     } } });
                     instruction.deinit(alloc);
@@ -260,7 +260,7 @@ fn lowerArrayAlloc(
         },
     });
     try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-        .dst = try dst.clone(alloc),
+        .dst = dst,
         .callee = .{
             .direct = try alloc.dupe(u8, "arena_malloc"),
         },
@@ -278,7 +278,7 @@ fn lowerArrayAlloc(
         } } });
         try new_instructions.append(alloc, .{
             .lir = .{ .store_offset = .{
-                .dst = try dst.clone(alloc),
+                .dst = dst,
                 .offset = .{ .constant = .{ .i64 = 0 } },
                 .src = .{
                     .operand = src,
@@ -372,8 +372,8 @@ fn rewriteAllocStore(
     };
 
     try new_instructions.append(alloc, .{ .lir = .{ .store_offset = .{
-        .dst = try ss.target.clone(alloc),
-        .offset = .{ .top = try offset.clone(alloc) },
+        .dst = ss.target,
+        .offset = .{ .top = offset },
         .src = src,
     } } });
 }
