@@ -31,6 +31,11 @@ class Json:
         parser = _Parser(self.text)
         return atoi(parser._slice(self.start, self.end))
 
+    def as_string(self) -> str:
+        parser = _Parser(self.text)
+        parser.pos = self.start
+        return parser._string()
+
     def as_int_dict(self) -> dict[str, int]:
         result: dict[str, int] = {}
         parser = _Parser(self.text)
@@ -43,8 +48,7 @@ class Json:
             if parser._take('}'):
                  return result
             key = parser._key()
-            value = parser._value()
-            result[key] = int(atoi(value))
+            result[key] = parser._integer()
             if parser._take(',') == False:
                 return result
         return result
@@ -61,6 +65,22 @@ class Json:
             if parser._take(']'):
                  return result
             result.append(parser._string())
+            if parser._take(',') == False:
+                return result
+        return result
+
+    def as_int_list(self) -> list[int]:
+        result: list[int] = []
+        parser = _Parser(self.text)
+        parser.pos = self.start
+        # consume {
+        if parser._take('[') == False:
+            return result
+        # consume until ] or ,
+        while parser.pos < self.end:
+            if parser._take(']'):
+                 return result
+            result.append(parser._integer())
             if parser._take(',') == False:
                 return result
         return result
@@ -107,6 +127,22 @@ class _Parser:
                 self.pos += 1
         self.valid = 0
         return ""
+
+    def _integer(self) -> int:
+        negative: bool = self._take("-")
+        value: int = 0
+        start = self.pos
+        while self.pos < len(self.text):
+            b = int(self.text[self.pos])
+            if b < 48 or 57 < b:
+                break
+            value = value * 10 + (b - 48)
+            self.pos += 1
+        if self.pos == start:
+            self.valid = 0
+        if negative:
+            return -value
+        return value
 
     def _value(self) -> str:
         start = self.pos
