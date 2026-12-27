@@ -34,4 +34,4 @@ spill rounds: 0
 
 actual output:
 dog: remy says woof
-[!!memory report!!]: allocs=17 frees=17 allocated_bytes=196 freed_bytes=196
+[!!memory report!!]: allocs=17 frees=17 allocated_bytes=228 freed_bytes=228

@@ -201,7 +201,7 @@ class _Parser:
                 start += 1
             data[i] = self.text[start]
             start += 1
-        data[size] = char(0)
+        data[size] = '\0'
         return str(data)
 
     def _nested_object(self) -> dict[str, dict[str, str]]:

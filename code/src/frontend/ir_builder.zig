@@ -12,7 +12,7 @@ const TempId = @import("common").function.TempId;
 const Function = @import("common").function.Function;
 const FunctionType = @import("common").function.FunctionType;
 const TypeInfo = @import("common").types.TypeInfo;
-const TypeParam = @import("common").function.TypeParam;
+const ComptimeParam = @import("common").function.ComptimeParam;
 const TypeVarId = @import("common").types.TypeVarId;
 const TypeStore = @import("common").types.TypeStore;
 
@@ -129,7 +129,7 @@ pub const FunctionContext = struct {
     block: BlockId,
     scope: ScopeId,
     closure_env: ?Operand,
-    active_param_types: []const TypeParam,
+    active_param_types: []const ComptimeParam,
 };
 
 pub const ResolvedLocal = struct {
@@ -154,7 +154,8 @@ pub const IrBuilder = struct {
     scopes: ArrayList(LocalScope),
     function_closure_env: ?Operand,
     function_origin: FunctionType,
-    active_param_types: []const TypeParam,
+    // TODO: rename to comptime
+    active_param_types: []const ComptimeParam,
     // imports metadata
     current_imports: []const ImportEdge,
     current_module_id: ModuleId,
@@ -307,6 +308,13 @@ pub const IrBuilder = struct {
         return null;
     }
 
+    pub fn lookupLocalType(self: *@This(), name: []const u8) ?TypeInfo {
+        const ref = self.resolveLocal(name) orelse return null;
+        const scope = self.scopes.items[ref.scope];
+        const value = scope.local_values.map.get(ref.local) orelse return null;
+        return self.program.type_store.get(value.type);
+    }
+
     pub fn emit(self: *@This(), instruct: Instruction, alloc: std.mem.Allocator) !void {
         try self.currentBlocks().items[self.current_block].instructions.append(alloc, instruct);
     }
@@ -331,7 +339,7 @@ pub const IrBuilder = struct {
     }
 
     /// fetch the current functions type_param by its name
-    pub fn getActiveParmType(self: *@This(), name: []const u8) ?TypeParam {
+    pub fn getActiveParmType(self: *@This(), name: []const u8) ?ComptimeParam {
         for (self.active_param_types) |type_param| {
             if (std.mem.eql(u8, type_param.name, name)) {
                 return type_param;
@@ -392,7 +400,7 @@ pub const IrBuilder = struct {
         self.current_function = function_id;
         self.current_block = 0;
         self.current_scope = scope_id;
-        self.active_param_types = self.currentFunction().type_params;
+        self.active_param_types = self.currentFunction().comptime_params;
         self.function_closure_env = null;
         return saved;
     }

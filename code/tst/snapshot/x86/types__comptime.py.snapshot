@@ -1,0 +1,33 @@
+running program: (OPTIM=true)
+
+class Foo[T, N: i32]:
+    # FIXME: shouldnt be required
+    def __init__(self) -> None:
+        pass
+    def size(self) -> i32:
+        return N
+
+# intentially missing self
+def size[N: i32]() -> i32:
+    return N
+
+print(size[3]())
+foo = Foo[i32, 6]()
+print(foo.size())
+
+performance report: (ORIGIN=user)
+number of asm lines: 123
+mov count: 45
+memory load count: 24
+memory store count: 30
+conditional jumps: 0
+unconditional jumps: 4
+comparisons: 0
+returns: 4
+call count: 14
+spill rounds: 0
+
+actual output:
+3
+6
+[!!memory report!!]: allocs=7 frees=7 allocated_bytes=62 freed_bytes=62

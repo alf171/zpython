@@ -70,7 +70,8 @@ class dict[K, V]:
         self.keys: array[K] = array_empty(capacity)
         self.values: array[V] = array_empty(capacity)
         self.occupied: array[bool] = array_empty(capacity)
-        self.size = 0
+        # FIXME: should coerce
+        self.size = i32(0)
         for i in range(capacity):
             self.occupied[i] = False
         for i in range(old_capacity):

@@ -84,7 +84,7 @@ class str:
         data: array[char] = array_empty(size + 1)
         for i in range(size):
             data[i] = self.data[start + i]
-        data[size] = char(0)
+        data[size] = '\0'
         return str(data)
 
     # @inline

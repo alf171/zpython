@@ -420,6 +420,9 @@ pub const Instruction = union(enum) {
                     .constant => {},
                 }
             },
+            .field_load => |*fl| {
+                if (fl.instance.operand.equal(old)) fl.instance.operand = new;
+            },
             .global_idx => |*gi| {
                 switch (gi.axis) {
                     .top => |*top| {
@@ -857,8 +860,14 @@ pub const Instruction = union(enum) {
             .lir => |*lir| switch (lir.*) {
                 .function_call => |*fc| {
                     for (fc.comptime_args) |*arg| {
-                        const concrete = try type_store.substitute(arg.*.type, bindings, alloc);
-                        arg.*.type = concrete;
+                        if (arg.* != .type) continue;
+                        const t = type_store.get(arg.*.type);
+                        // bind generics
+                        if (t == .type_variable) {
+                            arg.* = bindings.get(t.type_variable.id) orelse return error.ExpectedBinding;
+                        } else {
+                            arg.type = try type_store.substitute(arg.*.type, bindings, alloc);
+                        }
                     }
                 },
                 .move => |*move| switch (move.src) {

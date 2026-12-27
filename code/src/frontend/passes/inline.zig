@@ -45,7 +45,7 @@ fn rewriteFunction(
                             continue;
                         };
 
-                        if (!callee.is_inline) {
+                        if (!callee.flags.is_inline) {
                             try new_instructions.append(alloc, instruction.*);
                             continue;
                         }

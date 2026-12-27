@@ -32,4 +32,4 @@ module
 2
 2
 3
-[!!memory report!!]: allocs=21 frees=21 allocated_bytes=218 freed_bytes=218
+[!!memory report!!]: allocs=21 frees=21 allocated_bytes=254 freed_bytes=254

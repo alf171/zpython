@@ -43,16 +43,16 @@ pub const TypeBindings = struct {
         args: []const TypedOperand,
         alloc: std.mem.Allocator,
     ) !TypeId {
-        if (function.type_params.len > 0) {
+        if (function.comptime_params.len > 0) {
             if (function.params.len != args.len) {
                 std.debug.print("mismatch in function {s}\n", .{function.name});
                 return error.ArgumentCountMismatch;
             }
             for (function.params, args) |param, arg| {
-                try program.type_store.unify(param.type, arg.type, self, program, alloc);
+                try program.type_store.unify(param.type, arg.type, self, alloc);
             }
         }
-        const return_type = if (function.type_params.len > 0)
+        const return_type = if (function.comptime_params.len > 0)
             try program.type_store.substitute(function.return_type, self, alloc)
         else
             function.return_type;
@@ -80,8 +80,12 @@ pub const TypeInfo = union(enum) {
     bool,
     char,
     /// size is stored in runtime header
-    /// fixed size!
     array: TypeId,
+    /// sized stored at comptime
+    fixed_array: struct {
+        element: TypeId,
+        length: ConstValue,
+    },
     lds_ptr: TypeId,
     tuple: []const TypeId,
     iterable: TypeId,
@@ -188,6 +192,18 @@ pub const TypeInfo = union(enum) {
         return switch (self) {
             // instances and callables are pointers
             .i64, .array, .lds_ptr, .tuple, .ptr, .f64, .instance, .callable => 8,
+            // stored inline
+            .fixed_array => |fa| blk: {
+                const n = switch (fa.length) {
+                    .i64 => |v| v,
+                    .i32 => |v| @as(i64, v),
+                    .type => return error.GenericsNotLoweredProperly,
+                    else => return error.InvalidArgLength,
+                };
+                const len = std.math.cast(usize, n) orelse return error.InvalidArrayLength;
+                const size = try type_store.get(fa.element).sizeOfType(type_store);
+                break :blk std.math.mul(usize, len, size);
+            },
             // use double for now
             .@"enum" => 8,
             .i32, .f32 => 4,
@@ -215,6 +231,9 @@ pub const TypeInfo = union(enum) {
         return switch (typeInfo) {
             .array => |id| blk: {
                 break :blk type_store.get(id);
+            },
+            .fixed_array => |fa| blk: {
+                break :blk type_store.get(fa.element);
             },
             .lds_ptr => |lds_id| blk: {
                 const lds = type_store.get(lds_id);
@@ -261,6 +280,7 @@ pub const TypeInfo = union(enum) {
                 }
                 break :blk true;
             },
+            .fixed_array => |fa| fa.element == other.fixed_array.element and std.meta.eql(fa.length.key(), other.fixed_array.length.key()),
             else => std.meta.eql(self, other),
         };
     }
@@ -289,6 +309,7 @@ pub const TypeInfo = union(enum) {
     pub fn containsGenericVariable(self: @This(), wanted: ?TypeVarId, store: TypeStore) bool {
         return switch (self) {
             .type_variable => |found| if (wanted) |w| found.id == w else true,
+            .fixed_array => |fa| store.get(fa.element).containsGenericVariable(wanted, store) or store.get(fa.length.type).containsGenericVariable(wanted, store),
             .array, .meta_type => |id| store.get(id).containsGenericVariable(wanted, store),
             .tuple => |elem_ids| {
                 for (elem_ids) |elem_id| {
@@ -309,6 +330,7 @@ pub const TypeInfo = union(enum) {
             .instance => |i| {
                 if (i.args) |args| {
                     for (args) |constant| {
+                        if (constant != .type) continue;
                         const arg = store.get(constant.type);
                         if (arg.containsGenericVariable(wanted, store)) return true;
                     }
@@ -329,7 +351,7 @@ pub const TypeInfo = union(enum) {
         };
     }
 
-    pub fn isAssignable(actual: @This(), expected: @This(), store: TypeStore) bool {
+    pub fn isAssignable(actual: @This(), expected: @This(), store: *const TypeStore) bool {
         if (actual.equal(expected)) return true;
 
         // str | int -> str (all need to be assignable)
@@ -350,6 +372,14 @@ pub const TypeInfo = union(enum) {
         }
 
         return false;
+    }
+
+    pub fn isStoredInline(self: @This(), program: *const Program) bool {
+        return switch (self) {
+            .fixed_array => true,
+            .instance => |instance| program.classes.items[instance.class_id].kind.record.flags.is_struct,
+            else => false,
+        };
     }
 
     pub fn toString(self: @This(), store: TypeStore, alloc: std.mem.Allocator) ![]const u8 {
@@ -437,6 +467,7 @@ pub const TypeInfo = union(enum) {
                 if (instance.args != null and instance.args.?.len > 0) {
                     try out.appendSlice(alloc, "_");
                     for (instance.args.?) |constant| {
+                        if (constant != .type) continue;
                         const arg = store.get(constant.type);
                         const arg_name = try arg.toString(store, alloc);
                         defer alloc.free(arg_name);
@@ -541,6 +572,10 @@ const TypeContext = struct {
             .type_variable => |tv| {
                 std.hash.autoHash(&hasher, tv.id);
             },
+            .fixed_array => |fa| {
+                std.hash.autoHash(&hasher, fa.element);
+                std.hash.autoHash(&hasher, fa.length.key());
+            },
             inline else => |payload| {
                 std.hash.autoHashStrat(&hasher, payload, .Deep);
             },
@@ -582,7 +617,7 @@ pub const TypeStore = struct {
     }
 
     /// returns generics evaluate type
-    pub fn substitute(self: *TypeStore, id: TypeId, bindings: *TypeBindings, alloc: std.mem.Allocator) !TypeId {
+    pub fn substitute(self: *TypeStore, id: TypeId, bindings: *TypeBindings, alloc: std.mem.Allocator) error{ ExpectedBinding, ExpectedType, OutOfMemory, InvalidCast }!TypeId {
         const t = self.get(id);
         switch (t) {
             .type_variable => |tv| {
@@ -598,6 +633,18 @@ pub const TypeStore = struct {
             .array => |aid| {
                 const elem = try self.substitute(aid, bindings, alloc);
                 return try self.intern(.{ .array = elem }, alloc);
+            },
+            .fixed_array => |fa| {
+                const element = try self.substitute(fa.element, bindings, alloc);
+                const length = switch (fa.length) {
+                    .type => |tid| blk: {
+                        const param = self.get(tid);
+                        if (param != .type_variable) return error.ExpectedType;
+                        break :blk bindings.get(param.type_variable.id) orelse return error.ExpectedBinding;
+                    },
+                    else => fa.length,
+                };
+                return try self.intern(.{ .fixed_array = .{ .element = element, .length = length } }, alloc);
             },
             // substitutes fields not methods
             .instance => |i| {
@@ -652,19 +699,14 @@ pub const TypeStore = struct {
     }
 
     /// verifies generics logic
-    pub fn unify(self: *const @This(), actual_id: TypeId, expected_id: TypeId, bindings: *TypeBindings, program: *const Program, alloc: std.mem.Allocator) !void {
+    pub fn unify(self: *const @This(), actual_id: TypeId, expected_id: TypeId, bindings: *TypeBindings, alloc: std.mem.Allocator) error{ TypeMismatch, OutOfMemory }!void {
         const actual = self.get(actual_id);
         const expected = self.get(expected_id);
         switch (actual) {
             .type_variable => |tv| {
                 if (bindings.get(tv.id)) |constant| {
-                    const resolves = program.type_store.get(constant.type);
-                    if (!expected.isAssignable(resolves, program.type_store)) {
-                        const lhs = try resolves.toDisplayName(program, alloc);
-                        defer alloc.free(lhs);
-                        const rhs = try expected.toDisplayName(program, alloc);
-                        defer alloc.free(rhs);
-                        std.debug.print("cant unify {s} with {s}\n", .{ lhs, rhs });
+                    const resolves = self.get(constant.type);
+                    if (!expected.isAssignable(resolves, self)) {
                         return error.TypeMismatch;
                     }
                     return;
@@ -673,29 +715,21 @@ pub const TypeStore = struct {
             },
             .meta_type => |id| switch (expected) {
                 .meta_type => |eid| {
-                    try program.type_store.unify(eid, id, bindings, program, alloc);
+                    try self.unify(eid, id, bindings, alloc);
                 },
-                else => {
-                    const lhs = try actual.toDisplayName(program, alloc);
-                    defer alloc.free(lhs);
-                    const rhs = try expected.toDisplayName(program, alloc);
-                    defer alloc.free(rhs);
-                    std.debug.print("cant unify {s} with {s}\n", .{ lhs, rhs });
-                    return error.TypeMistmatch;
-                },
+                else => return error.TypeMismatch,
             },
             .array => |a_id| switch (expected) {
                 .array => |e_id| {
-                    try self.unify(a_id, e_id, bindings, program, alloc);
+                    try self.unify(a_id, e_id, bindings, alloc);
                 },
-                else => {
-                    const lhs = try actual.toDisplayName(program, alloc);
-                    defer alloc.free(lhs);
-                    const rhs = try expected.toDisplayName(program, alloc);
-                    defer alloc.free(rhs);
-                    std.debug.print("cant unify {s} with {s}\n", .{ lhs, rhs });
-                    return error.TypeMistmatch;
+                else => return error.TypeMismatch,
+            },
+            .fixed_array => |fa| switch (expected) {
+                .fixed_array => |fa_expected| {
+                    try self.unify(fa.element, fa_expected.element, bindings, alloc);
                 },
+                else => return error.TypeMismatch,
             },
             .instance => |instance| switch (expected) {
                 .instance => |expected_i| {
@@ -704,13 +738,13 @@ pub const TypeStore = struct {
                     }
                     // instance.args catch return instead!
                     const args = instance.args orelse return;
-                    const expected_args = expected_i.args orelse return error.TypeMisMatch;
+                    const expected_args = expected_i.args orelse return error.TypeMismatch;
                     if (args.len != expected_args.len) {
                         return error.TypeMismatch;
                     }
                     for (args, expected_args) |constant, expected_constant| {
                         if (expected_constant == .type) {
-                            try self.unify(constant.type, expected_constant.type, bindings, program, alloc);
+                            try self.unify(constant.type, expected_constant.type, bindings, alloc);
                         } else {
                             const param = self.get(constant.type);
                             try bindings.put(param.type_variable.id, expected_constant);
@@ -718,14 +752,7 @@ pub const TypeStore = struct {
                     }
                 },
                 .any => {},
-                else => {
-                    const lhs = try actual.toDisplayName(program, alloc);
-                    defer alloc.free(lhs);
-                    const rhs = try expected.toDisplayName(program, alloc);
-                    defer alloc.free(rhs);
-                    std.debug.print("cant unify {s} with {s}\n", .{ lhs, rhs });
-                    return error.TypeMistmatch;
-                },
+                else => return error.TypeMismatch,
             },
             .tuple => |tuple| switch (expected) {
                 .tuple => |expected_t| {
@@ -733,17 +760,10 @@ pub const TypeStore = struct {
                         return error.TypeMismatch;
                     }
                     for (tuple, expected_t) |t_id, e_id| {
-                        try self.unify(t_id, e_id, bindings, program, alloc);
+                        try self.unify(t_id, e_id, bindings, alloc);
                     }
                 },
-                else => {
-                    const lhs = try actual.toString(program.type_store, alloc);
-                    defer alloc.free(lhs);
-                    const rhs = try expected.toString(program.type_store, alloc);
-                    defer alloc.free(rhs);
-                    std.debug.print("cant unify {s} with {s}\n", .{ lhs, rhs });
-                    return error.TypeMistmatch;
-                },
+                else => return error.TypeMismatch,
             },
             .callable => |callable| switch (expected) {
                 .callable => |expected_c| {
@@ -751,43 +771,28 @@ pub const TypeStore = struct {
                         return error.TypeMismatch;
                     }
                     for (callable.params, expected_c.params) |param_id, e_param_id| {
-                        try self.unify(param_id, e_param_id, bindings, program, alloc);
+                        try self.unify(param_id, e_param_id, bindings, alloc);
                     }
-                    try self.unify(callable.returns, expected_c.returns, bindings, program, alloc);
+                    try self.unify(callable.returns, expected_c.returns, bindings, alloc);
                 },
-                else => {
-                    const lhs = try actual.toString(program.type_store, alloc);
-                    defer alloc.free(lhs);
-                    const rhs = try expected.toString(program.type_store, alloc);
-                    defer alloc.free(rhs);
-                    std.debug.print("cant unify {s} with {s}\n", .{ lhs, rhs });
-                    return error.TypeMistmatch;
-                },
+                else => return error.TypeMismatch,
             },
             .@"union" => |u| {
                 // exact equality
                 if (expected == .@"union") {
                     const members = expected.@"union".members;
                     for (u.members, members) |a, e| {
-                        try self.unify(a, e, bindings, program, alloc);
+                        try self.unify(a, e, bindings, alloc);
                     }
                     return;
                 }
 
                 if (std.mem.findScalar(TypeId, u.members, expected_id) == null) {
-                    return error.TypeMisMatch;
+                    return error.TypeMismatch;
                 }
             },
             else => {
-                const int_cast = actual == .i64 and expected == .i32 or actual == .i32 and expected == .i64;
-                if (!actual.equal(expected) and !int_cast) {
-                    const actual_type = try actual.toDisplayName(program, alloc);
-                    defer alloc.free(actual_type);
-                    const expected_type = try expected.toDisplayName(program, alloc);
-                    defer alloc.free(expected_type);
-                    std.debug.print("expected type {s} got {s}\n", .{ actual_type, expected_type });
-                    return error.TypeMismatch;
-                }
+                if (actual_id != expected_id) return error.TypeMismatch;
             },
         }
     }

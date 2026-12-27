@@ -24,4 +24,4 @@ actual output:
 -3.00000
 5
 -5
-[!!memory report!!]: allocs=30 frees=30 allocated_bytes=270 freed_bytes=270
+[!!memory report!!]: allocs=30 frees=30 allocated_bytes=302 freed_bytes=302

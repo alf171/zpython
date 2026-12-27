@@ -23,4 +23,4 @@ spill rounds: 0
 
 actual output:
 [1, 2, 3]
-[!!memory report!!]: allocs=28 frees=28 allocated_bytes=273 freed_bytes=273
+[!!memory report!!]: allocs=28 frees=28 allocated_bytes=317 freed_bytes=317

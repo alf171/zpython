@@ -3,8 +3,8 @@ from ml.eval import evaluate
 srand(42)
 
 # f32 matmul
-A = Tensor.randn((1024, 1024))
-B = Tensor.randn((1024, 1024))
+A = Tensor.randn[bf16]((1024, 1024))
+B = Tensor.randn[bf16]((1024, 1024))
 C = A @ B
 D = A.tile_matmul(B)
 
@@ -37,26 +37,26 @@ swallowing exception from exp(bool, i32)
 swallowing exception from exp(bool, i32)
 
 performance report: (ORIGIN=user)
-number of asm lines: 496
+number of asm lines: 504
 mov count: 371
-memory load count: 29
-memory store count: 98
+memory load count: 21
+memory store count: 90
 conditional jumps: 2
 unconditional jumps: 7
 comparisons: 4
 returns: 1
 call count: 77
-spill rounds: 11
+spill rounds: 3
 
 actual output:
 REGULAR MATMUL
-31.27717
-10.97257
--50.21290
-0.98241
+31.12500
+10.87500
+-49.75000
+1.16406
 TILE MATMUL
-31.27717
-10.97257
--50.21290
-0.98241
-[!!memory report!!]: allocs=706 frees=706 allocated_bytes=100682629 freed_bytes=100682629
+31.12500
+10.87500
+-49.75000
+1.16406
+[!!memory report!!]: allocs=706 frees=706 allocated_bytes=50352125 freed_bytes=50352125

@@ -122,9 +122,9 @@ pub fn main(init: std.process.Init) !void {
     try generics.rewrite(&ir_program, alloc);
     // lower just the operators first
     try class.lowerOperators(&ir_program, alloc);
+    try generics.rewrite(&ir_program, alloc);
     // storage depends on generics
     try class.lowerStorage(&ir_program, alloc);
-    try generics.rewrite(&ir_program, alloc);
     generics.dropTemplates(&ir_program, alloc);
     try @"inline".rewrite(&ir_program, alloc);
     try gpu.rewrite(&ir_program, alloc);

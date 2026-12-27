@@ -5,19 +5,44 @@ z = x + y
 print(z)
 print(f"fstring print: {x} {y}")
 
+print("Hello".isalpha())
+print("abc12".isalpha())
+print("a b".isalpha())
+print("".isalpha())
+print("123".isdigit())
+print("12a".isdigit())
+print("-1".isdigit())
+print("".isdigit())
+print(" ".isspace())
+print("\t\n".isspace())
+print(" a".isspace())
+print("".isspace())
+
 performance report: (ORIGIN=user)
-number of asm lines: 197
-mov count: 155
+number of asm lines: 719
+mov count: 581
 memory load count: 6
-memory store count: 42
+memory store count: 128
 conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 26
+call count: 122
 spill rounds: 0
 
 actual output:
 foobar
 fstring print: foo bar
-[!!memory report!!]: allocs=20 frees=20 allocated_bytes=259 freed_bytes=259
+True
+False
+False
+False
+True
+False
+False
+False
+True
+True
+False
+False
+[!!memory report!!]: allocs=116 frees=116 allocated_bytes=1453 freed_bytes=1453

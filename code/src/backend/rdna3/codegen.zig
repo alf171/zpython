@@ -124,12 +124,11 @@ pub fn emitKernel(
                         if (dst.reg_type != .vgpr) return error.InvalidGpuRegisterClass;
                         switch (m.src) {
                             .constant => |c| switch (c) {
-                                .i64, .f64, .bf16 => {
+                                .i32, .i64, .f64, .f32, .bf16, .bool => {
                                     const bits: u64 = switch (c) {
-                                        .i64 => |i| @bitCast(i),
-                                        .f64 => |f| @bitCast(f),
-                                        .bf16 => |bits| bits,
-                                        else => unreachable,
+                                        // FIXME: fix for compiler bug
+                                        .i32 => @bitCast(try c.valueAsIntImm()),
+                                        else => c.toBits(),
                                     };
                                     const low: u32 = @truncate(bits);
                                     if (dst.count == 1) {
@@ -141,24 +140,6 @@ pub fn emitKernel(
                                         try out.print(alloc, "\tv_mov_b32_e32 v{d}, {d}\n", .{ dst.base, low });
                                         try out.print(alloc, "\tv_mov_b32_e32 v{d}, {d}\n", .{ dst.base + 1, high });
                                     }
-                                },
-                                .i32, .f32 => {
-                                    const bits: u32 = switch (c) {
-                                        .i32 => |i| @bitCast(i),
-                                        .f32 => |f| @bitCast(f),
-                                        else => unreachable,
-                                    };
-                                    std.debug.assert(dst.count == 1);
-                                    try out.print(alloc, "\tv_mov_b32_e32 v{d}, {d}\n", .{
-                                        dst.base,
-                                        bits,
-                                    });
-                                },
-                                .bool => |b| {
-                                    try out.print(alloc, "\tv_mov_b32 v{d}, {d}\n", .{
-                                        dst.base,
-                                        @intFromBool(b),
-                                    });
                                 },
                                 else => |e| {
                                     std.debug.print("cant handle {s}\n", .{@tagName(e)});
@@ -294,6 +275,23 @@ pub fn emitKernel(
                                     },
                                 };
                             },
+                        }
+                    },
+                    .address_offset => |ao| {
+                        const dst = try abi.regFor(ao.dst.operand);
+                        const src = try abi.regFor(ao.src.operand);
+                        std.debug.assert(dst.reg_type == .vgpr and dst.count == 2);
+                        std.debug.assert(src.count == 2);
+                        const prefix = if (src.reg_type == .sgpr) "s" else "v";
+                        switch (ao.offset) {
+                            .constant => |c| {
+                                const bits: u64 = @bitCast(try c.valueAsIntImm());
+                                const low: u32 = @truncate(bits);
+                                const high: u32 = @truncate(bits >> 32);
+                                try out.print(alloc, "\tv_add_co_u32 v{d}, vcc_lo, {s}{d}, {d}\n", .{ dst.base, prefix, src.base, low });
+                                try out.print(alloc, "\tv_add_co_ci_u32 v{d}, vcc_lo, {s}{d}, {d}, vcc_lo\n", .{ dst.base + 1, prefix, src.base + 1, high });
+                            },
+                            .top => return error.NotImpl,
                         }
                     },
                     .store_offset => |so| {

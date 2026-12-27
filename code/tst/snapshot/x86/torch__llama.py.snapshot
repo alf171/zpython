@@ -1,15 +1,76 @@
 running program: (OPTIM=true)
+# https://huggingface.co/meta-llama/Llama-3.2-1B
+'''
+# layers
+tokenize -> embed -> attention -> MLP -> Output
+
+# tokenize
+- turns prompt into token ids (use llamas `tokenizer.json`)
+
+# embed
+- for each token id (t), fetch its vector with embedding[t]
+- essentially a learned feature of a token
+
+# rms_norm + attention
+- compute `z = weight * x / sqrt(mean(x**2) + eps)`
+- project z into Q, K, and V and apply ROPE to Q and K
+- compute `h = x + output_proj(softmax(QK^T / sqrt(head_dim) + mask)V)`
+
+# rms_norm + mlp
+- normalize `h` to get `z` then compute `y = h + down(silu(gate(z)) * up(z))`
+- where `silu(v) = v / (1 + exp(-v))`
+
+# output
+- after 16 blocks, normalize the last token vector
+- compute `logit = embedding @ normalized_vector`
+- pick token with id with argmax(logit) and decode it
+'''
+from ml.nn.rms_norm import RmsNorm
+from ml.loader.safe_tensor import SafeTensor
+
+file = File("model/llama-3.2-1b/tokenizer.json")
+weights = SafeTensor("model/llama-3.2-1b/model.safetensors")
+embed = Embedding(weights.load[bf16]("model.embed_tokens.weight"))
+text = file.read_all()
+file.close()
+
+prompt = "hello. how are you?"
+tokenizer = Tokenizer(text)
+tokens = tokenizer.tokenize(prompt)
+x = embed.forward(tokens)
+
+norm_weight = weights.load[bf16]("model.layers.0.input_layernorm.weight")
+norm = RmsNorm(norm_weight, f32(0.00001))
+h = norm.forward(x)
+
+Wq = weights.load[bf16]("model.layers.0.self_attn.q_proj.weight")
+Wk = weights.load[bf16]("model.layers.0.self_attn.k_proj.weight")
+Wv = weights.load[bf16]("model.layers.0.self_attn.v_proj.weight")
+
+q = h @ Wq.transpose()
+k = h @ Wk.transpose()
+v = h @ Wv.transpose()
+
+rope = Rope[bf16](i32(64), i32(500_000))
+q = rope.forward(q, i32(0))
+k = rope.forward(k, i32(0))
+
+# cleanup
+weights.close()
+swallowing exception from exp(bool, i32)
+swallowing exception from exp(bool, i32)
 
 performance report: (ORIGIN=user)
-number of asm lines: 20
-mov count: 2
-memory load count: 6
-memory store count: 6
+number of asm lines: 1039
+mov count: 963
+memory load count: 14
+memory store count: 288
 conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 2
-spill rounds: 0
+call count: 57
+spill rounds: 2
 
 actual output:
+[!!memory report!!]: allocs=3630889 frees=3630889 allocated_bytes=659852696 freed_bytes=659852696

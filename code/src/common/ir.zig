@@ -447,7 +447,10 @@ pub const BasicBlock = struct {
     pub fn lowerBlock(self: @This(), alloc: std.mem.Allocator) !LirBasicBlock {
         const instructions = try alloc.alloc(LirInstruction, self.instructions.items.len);
         for (self.instructions.items, 0..) |*instruction, i| {
-            if (instruction.* != .lir) return error.InvalidLirInstruction;
+            if (instruction.* != .lir) {
+                std.debug.print("cant handle {s}\n", .{@tagName(instruction.*)});
+                return error.InvalidLirInstruction;
+            }
             instructions[i] = instruction.lir;
         }
         return .{

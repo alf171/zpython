@@ -61,4 +61,4 @@ False
 bar
 True
 42
-[!!memory report!!]: allocs=47 frees=47 allocated_bytes=507 freed_bytes=507
+[!!memory report!!]: allocs=47 frees=47 allocated_bytes=575 freed_bytes=575

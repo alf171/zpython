@@ -32,4 +32,4 @@ none
 None
 True
 False
-[!!memory report!!]: allocs=40 frees=40 allocated_bytes=398 freed_bytes=398
+[!!memory report!!]: allocs=40 frees=40 allocated_bytes=478 freed_bytes=478

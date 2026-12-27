@@ -28,4 +28,4 @@ spill rounds: 2
 actual output:
 list[Box]
 Box
-[!!memory report!!]: allocs=16 frees=16 allocated_bytes=182 freed_bytes=182
+[!!memory report!!]: allocs=16 frees=16 allocated_bytes=198 freed_bytes=198

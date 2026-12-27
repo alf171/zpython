@@ -1,6 +1,6 @@
 const std = @import("std");
 const ArrayList = std.ArrayList;
-const TypeParam = @import("function.zig").TypeParam;
+const ComptimeParam = @import("function.zig").ComptimeParam;
 const TypeInfo = @import("types.zig").TypeInfo;
 const TypeBindings = @import("types.zig").TypeBindings;
 const TypeStore = @import("types.zig").TypeStore;
@@ -65,28 +65,34 @@ pub const EnumInfo = struct {
     }
 };
 
+pub const RecordFlags = packed struct {
+    is_struct: bool = false,
+};
+
 pub const RecordInfo = struct {
-    type_params: []TypeParam,
+    comptime_params: []ComptimeParam,
     fields: ArrayList(Field),
     methods: ArrayList(Method),
     base_class: ?ClassId,
+    flags: RecordFlags,
     // if class was derrived from specialization
     template_id: ?ClassId = null,
 
-    pub fn init(type_params: []TypeParam, base_class: ?ClassId) @This() {
+    pub fn init(comptime_params: []ComptimeParam, base_class: ?ClassId, flags: RecordFlags) @This() {
         return .{
-            .type_params = type_params,
+            .comptime_params = comptime_params,
             .fields = .empty,
             .methods = .empty,
             .base_class = base_class,
+            .flags = flags,
         };
     }
 
     pub fn deinit(self: *@This(), alloc: std.mem.Allocator) void {
-        for (self.type_params) |*type_param| {
-            type_param.deinit(alloc);
+        for (self.comptime_params) |*comptime_param| {
+            comptime_param.deinit(alloc);
         }
-        alloc.free(self.type_params);
+        alloc.free(self.comptime_params);
         for (self.fields.items) |*field| {
             alloc.free(field.name);
         }
@@ -134,8 +140,9 @@ pub const RecordInfo = struct {
         alloc: std.mem.Allocator,
     ) !@This() {
         var res = init(
-            try alloc.alloc(TypeParam, 0),
+            try alloc.alloc(ComptimeParam, 0),
             self.base_class,
+            self.flags,
         );
         errdefer res.deinit(alloc);
 
@@ -161,19 +168,19 @@ pub const RecordInfo = struct {
         alloc: std.mem.Allocator,
     ) !TypeInfo {
         const field_type = type_store.get(field.type);
-        if (self.type_params.len == 0 or !field_type.containsGenericVariable(null, type_store.*)) {
+        if (self.comptime_params.len == 0 or !field_type.containsGenericVariable(null, type_store.*)) {
             return try field_type.clone(alloc);
         }
 
         const args = instance.args orelse return error.ErasedTypeAccess;
-        if (self.type_params.len != args.len) {
+        if (self.comptime_params.len != args.len) {
             return error.InvalidTypeArgCount;
         }
 
         var bindings: TypeBindings = .init(alloc);
         defer bindings.deinit(alloc);
-        for (self.type_params, args) |type_param, constant| {
-            try bindings.put(type_param.id, constant);
+        for (self.comptime_params, args) |comptime_param, constant| {
+            try bindings.put(comptime_param.id, constant);
         }
 
         const id = try type_store.substitute(field.type, &bindings, alloc);
@@ -190,7 +197,7 @@ pub const RecordInfo = struct {
         var offset: usize = 0;
         if (self.base_class) |base_id| {
             const base = &program.classes.items[base_id].kind.record;
-            if (base.type_params.len != 0) {
+            if (base.comptime_params.len != 0) {
                 return error.GenericInheritanceNotSupported;
             }
             offset = try base.resolveOffset(
@@ -201,15 +208,17 @@ pub const RecordInfo = struct {
             );
         }
         for (self.fields.items[0..field_index]) |*field| {
-            const field_type = program.type_store.get(field.type);
-            // const t =
-            if (field_type == .type_variable or field_type == .@"union") {
-                const t = try self.resolveFieldType(field, instance, &program.type_store, alloc);
-                defer t.deinit(alloc);
-                offset += try t.sizeOfType(program.type_store);
-            } else {
-                offset += try field_type.sizeOfType(program.type_store);
+            const t = try self.resolveFieldType(field, instance, &program.type_store, alloc);
+            defer t.deinit(alloc);
+
+            if (t == .instance) {
+                const nested = program.classes.items[t.instance.class_id].kind.record;
+                if (nested.flags.is_struct) {
+                    offset += try nested.resolveOffset(t.instance, nested.fields.items.len, program, alloc);
+                    continue;
+                }
             }
+            offset += try t.sizeOfType(program.type_store);
         }
         return offset;
     }

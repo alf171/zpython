@@ -38,4 +38,4 @@ actual output:
 2
 1
 should not run
-[!!memory report!!]: allocs=10 frees=10 allocated_bytes=103 freed_bytes=103
+[!!memory report!!]: allocs=10 frees=10 allocated_bytes=119 freed_bytes=119

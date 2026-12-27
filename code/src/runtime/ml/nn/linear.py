@@ -1,18 +1,19 @@
 from ml.nn.module import Module
 from ml.tensor import Tensor
 
-class Linear[T](Module):
-    def __init__(self, weights: Tensor[T], bias: Tensor[T]) -> None:
-        self.weights: Tensor[T] = weights
-        self.bias: Tensor[T] = bias
+"""
+y = x*weights^T + bias
+where x: [batch_size, in_features]
+weights: [out_features, in_features]
+bias: [out_features]
+"""
+class Linear[T, N](Module):
+    def __init__(self, weights: Tensor[T, N], bias: Tensor[T, N]) -> None:
+        self.weights: Tensor[T, N] = weights
+        self.bias: Tensor[T, N] = bias
         # super().__init__()
-    """
-    y = x*weights^T + bias
-    where x: [batch_size, in_features]
-    weights: [out_features, in_features]
-    bias: [out_features]
-    """
-    def forward(self, x: Tensor[T]) -> Tensor[T]:
+
+    def forward(self, x: Tensor[T, N]) -> Tensor[T, N]:
         projected = x @ self.weights.transpose()
-        bias = self.bias.broadcast_to((x.uop.shape[0], self.bias.uop.shape[1]))
+        bias = self.bias.broadcast_to(projected.uop.shape)
         return projected + bias

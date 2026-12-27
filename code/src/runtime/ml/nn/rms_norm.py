@@ -2,9 +2,9 @@ from ml.nn.module import Module
 from ml.tensor import Tensor
 
 # https://docs.pytorch.org/docs/2.15/generated/torch.nn.RMSNorm.html
-class RmsNorm(Module):
-    def __init__(self, weights: Tensor[f32], eps: f32) -> None:
-        self.weights: Tensor[f32] = weights
+class RmsNorm[T, N](Module):
+    def __init__(self, weights: Tensor[T, N], eps: f32) -> None:
+        self.weights: Tensor[T, N] = weights
         self.eps: f32 = eps
         # super().__init__()
     """
@@ -15,10 +15,10 @@ class RmsNorm(Module):
     y: [num_rows, hidden_state]
     eps: scalar added for stability
     """
-    def forward(self, x: Tensor[f32]) -> Tensor[f32]:
-        (rows, cols) = x.uop.shape
+    def forward(self, x: Tensor[T, N]) -> Tensor[T, N]:
+        cols = x.uop.shape[1]
         # FIXME: x**2 should also work
         sum_j = (x * x).sum(1)
-        mean_square = sum_j / Tensor.fill((rows, 1), f32(cols))
-        rms = (mean_square + Tensor.fill((rows, 1), self.eps)).sqrt()
-        return (x / rms.broadcast_to((rows, cols))) * self.weights.broadcast_to((rows, cols))
+        mean_square = sum_j / Tensor.fill(sum_j.uop.shape, T(f32(cols)))
+        rms = (mean_square + Tensor.fill(sum_j.uop.shape, T(self.eps))).sqrt()
+        return (x / rms.broadcast_to(x.uop.shape)) * self.weights.broadcast_to(x.uop.shape)

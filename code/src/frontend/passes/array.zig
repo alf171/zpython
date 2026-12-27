@@ -141,7 +141,7 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                 },
                 .subscript_store => |ss| {
                     const target_type = type_store.get(ss.target.type);
-                    if (target_type != .array and target_type != .lds_ptr) {
+                    if (target_type != .array and target_type != .fixed_array and target_type != .lds_ptr) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }
@@ -150,7 +150,7 @@ fn rewriteFunction(function: *Function, type_store: *TypeStore, alloc: std.mem.A
                 },
                 .subscript => |s| {
                     const src_type = type_store.get(s.src.type);
-                    if (src_type != .array and src_type != .lds_ptr) {
+                    if (src_type != .array and src_type != .fixed_array and src_type != .lds_ptr) {
                         try new_instructions.append(alloc, instruction.*);
                         continue;
                     }

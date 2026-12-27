@@ -72,8 +72,9 @@ pub const Param = struct {
     }
 };
 
-pub const TypeParam = struct {
+pub const ComptimeParam = struct {
     name: []const u8,
+    /// generic type
     id: TypeVarId,
     /// comptime value
     value_type: ?TypeId,
@@ -107,6 +108,11 @@ pub const FunctionKind = enum {
     gpu_kernel,
 };
 
+pub const FunctionFlags = packed struct {
+    is_inline: bool = false,
+    gpu_sync: bool = false,
+};
+
 pub const Capture = struct {
     name: []const u8,
     scope: ScopeId,
@@ -129,7 +135,7 @@ pub const Function = struct {
     module_name: []const u8,
     // types + params
     params: []Param,
-    type_params: []TypeParam,
+    comptime_params: []ComptimeParam,
     return_type: TypeId,
     // closures
     captures: ArrayList(Capture),
@@ -143,8 +149,7 @@ pub const Function = struct {
     // store annotations directly?
     origin: FunctionType,
     kind: FunctionKind,
-    is_inline: bool,
-    gpu_sync: bool,
+    flags: FunctionFlags = .{},
 
     pub fn nextTemp(self: *@This()) Operand {
         const id = self.next_temp;
@@ -170,7 +175,7 @@ pub const Function = struct {
         module_id: ModuleId,
         module_name: []const u8,
         params: []Param,
-        type_params: []TypeParam,
+        comptime_params: []ComptimeParam,
         return_type: TypeId,
         origin: FunctionType,
         kind: FunctionKind,
@@ -194,7 +199,7 @@ pub const Function = struct {
             .module_id = module_id,
             .module_name = try alloc.dupe(u8, module_name),
             .params = params,
-            .type_params = type_params,
+            .comptime_params = comptime_params,
             .return_type = return_type,
             .captures = .empty,
             .blocks = blocks,
@@ -203,8 +208,10 @@ pub const Function = struct {
             .next_mem = 0,
             .origin = origin,
             .kind = kind,
-            .is_inline = is_inline,
-            .gpu_sync = gpu_sync,
+            .flags = .{
+                .is_inline = is_inline,
+                .gpu_sync = gpu_sync,
+            },
         };
     }
 
@@ -223,19 +230,19 @@ pub const Function = struct {
             param.deinit(alloc);
         }
         alloc.free(self.params);
-        for (self.type_params) |*t_param| {
-            t_param.deinit(alloc);
+        for (self.comptime_params) |*c_param| {
+            c_param.deinit(alloc);
         }
-        alloc.free(self.type_params);
+        alloc.free(self.comptime_params);
         // free module stuff
         alloc.free(self.label);
         alloc.free(self.module_name);
     }
 
-    pub fn findComptimeParam(self: *const @This(), name: []const u8) ?TypeParam {
-        for (self.type_params) |type_param| {
-            if (std.mem.eql(u8, type_param.name, name)) {
-                return type_param;
+    pub fn findComptimeParam(self: *const @This(), name: []const u8) ?ComptimeParam {
+        for (self.comptime_params) |comptime_param| {
+            if (std.mem.eql(u8, comptime_param.name, name)) {
+                return comptime_param;
             }
         }
         return null;
@@ -270,12 +277,12 @@ pub const Function = struct {
             function.module_id,
             function.module_name,
             params,
-            try alloc.alloc(TypeParam, 0),
+            try alloc.alloc(ComptimeParam, 0),
             return_type,
             function.origin,
             function.kind,
-            function.is_inline,
-            function.gpu_sync,
+            function.flags.is_inline,
+            function.flags.gpu_sync,
             alloc,
         );
         errdefer cloned.deinit(alloc);

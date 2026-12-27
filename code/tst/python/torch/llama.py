@@ -25,28 +25,34 @@ tokenize -> embed -> attention -> MLP -> Output
 - pick token with id with argmax(logit) and decode it
 '''
 from ml.nn.rms_norm import RmsNorm
-
-# x_data: array[f32] = [
-#   3.0, 4.0, 0.0, 0.0,
-#   0.0, 0.0, 6.0, 8.0,
-#   0.0, 0.0, 0.0, 0.0,
-# ]
-# weight_data: array[f32] = [1.0, 0.5, 2.0, 1.0]
-# eps: f32 = 0.00001
-#
-# x = Tensor(x_data, (3, 4))
-# weights = Tensor(weight_data, (1, 4))
-# norm = RmsNorm(weights, eps)
-# y = norm.forward(x)
-# y.print_shape()
-# print(y)
+from ml.loader.safe_tensor import SafeTensor
 
 file = File("model/llama-3.2-1b/tokenizer.json")
+weights = SafeTensor("model/llama-3.2-1b/model.safetensors")
+embed = Embedding(weights.load[bf16]("model.embed_tokens.weight"))
 text = file.read_all()
 file.close()
 
 prompt = "hello. how are you?"
 tokenizer = Tokenizer(text)
-
 tokens = tokenizer.tokenize(prompt)
-print(tokens)
+x = embed.forward(tokens)
+
+norm_weight = weights.load[bf16]("model.layers.0.input_layernorm.weight")
+norm = RmsNorm(norm_weight, f32(0.00001))
+h = norm.forward(x)
+
+Wq = weights.load[bf16]("model.layers.0.self_attn.q_proj.weight")
+Wk = weights.load[bf16]("model.layers.0.self_attn.k_proj.weight")
+Wv = weights.load[bf16]("model.layers.0.self_attn.v_proj.weight")
+
+q = h @ Wq.transpose()
+k = h @ Wk.transpose()
+v = h @ Wv.transpose()
+
+rope = Rope[bf16, 2](64, 500_000)
+q = rope.forward(q, 0)
+k = rope.forward(k, 0)
+
+# cleanup
+weights.close()

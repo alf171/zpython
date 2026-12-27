@@ -340,6 +340,7 @@ fn prompteToBf16(src: *TypedOperand, function: *Function, type_store: *TypeStore
     src.* = dst;
 }
 
+/// assemble arg to transfer to gpu
 fn buildGpuArgLayout(type_info: TypeInfo, program: *Program, alloc: std.mem.Allocator) !GpuArgLayout {
     return switch (type_info) {
         .i64, .i32, .callable => .{ .scalar = .{ .size = try type_info.sizeOfType(program.type_store) } },
@@ -347,6 +348,7 @@ fn buildGpuArgLayout(type_info: TypeInfo, program: *Program, alloc: std.mem.Allo
             const array = program.type_store.get(id);
             break :blk .{ .array = .{ .element_size = try array.sizeOfType(program.type_store) } };
         },
+        .fixed_array => return error.Unsupported,
         .instance => |instance| {
             for (program.classes.items) |class| {
                 if (class.id == instance.class_id) {
@@ -363,7 +365,7 @@ fn buildGpuArgLayout(type_info: TypeInfo, program: *Program, alloc: std.mem.Allo
                         defer field_type.deinit(alloc);
                         fields[i] = .{
                             .offset = try class.kind.record.resolveOffset(instance, i, program, alloc),
-                            .layout = try buildGpuArgLayout(field_type, program, alloc),
+                            .layout = try buildGpuFieldLayout(field_type, program, alloc),
                         };
                         initialized += 1;
                     }
@@ -380,4 +382,26 @@ fn buildGpuArgLayout(type_info: TypeInfo, program: *Program, alloc: std.mem.Allo
             return error.NotImpl;
         },
     };
+}
+
+/// check if field needs a pointer of copy bytes
+fn buildGpuFieldLayout(t: TypeInfo, program: *Program, alloc: std.mem.Allocator) anyerror!GpuArgLayout {
+    if (!t.isStoredInline(program)) {
+        return try buildGpuArgLayout(t, program, alloc);
+    }
+
+    if (t == .fixed_array) {
+        switch (program.type_store.get(t.fixed_array.element)) {
+            .i32, .i64, .f32, .f64, .f16, .bf16, .bool, .char => {},
+            else => return error.Unsupported,
+        }
+        return .{ .scalar = .{ .size = try t.sizeOfType(program.type_store) } };
+    }
+
+    const layout = try buildGpuArgLayout(t, program, alloc);
+    defer layout.deinit(alloc);
+    for (layout.instance.fields) |field| {
+        if (field.layout != .scalar) return error.Unsupported;
+    }
+    return .{ .scalar = .{ .size = layout.instance.size } };
 }

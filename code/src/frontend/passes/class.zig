@@ -5,6 +5,7 @@ const Function = @import("common").function.Function;
 const Instruction = @import("common").mir.Instruction;
 const TypedOperand = @import("common").alloc.TypedOperand;
 const Method = @import("common").class.Method;
+const OffsetInst = @import("common").lir.OffsetInst;
 
 pub const ResolvedOperator = struct {
     method: *Method,
@@ -290,6 +291,8 @@ fn lowerCall(program: *Program, function: *Function, operator_only: bool, alloc:
 pub fn lowerStorage(program: *Program, alloc: std.mem.Allocator) !void {
     try lowerStorageFunction(program, &program.main, alloc);
     for (program.functions.items) |*function| {
+        // functions with comptime params havent been specialized
+        if (function.comptime_params.len > 0) continue;
         try lowerStorageFunction(program, function, alloc);
     }
 }
@@ -337,12 +340,47 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                 // self.attr = attr
                 // :becomes:
                 // store_at_addr(self + attr_offset, attr)
+                // structs use memmove
                 .field_store => |fs| {
                     const instance_type = program.type_store.get(fs.instance.type);
                     std.debug.assert(instance_type == .instance);
                     const instance = instance_type.instance;
                     const class = &program.classes.items[instance.class_id];
                     const offset = try class.kind.record.resolveOffset(instance, fs.field_index, program, alloc);
+                    const t = program.type_store.get(fs.src.type);
+                    if (function.kind == .host and t.isStoredInline(program)) {
+                        const size = if (t == .instance) blk: {
+                            const record = program.classes.items[t.instance.class_id].kind.record;
+                            break :blk try record.resolveOffset(t.instance, record.fields.items.len, program, alloc);
+                        } else try t.sizeOfType(program.type_store);
+                        const int = try program.type_store.intern(.i64, alloc);
+                        const dst: TypedOperand = .{
+                            .operand = function.nextTemp(),
+                            .type = int,
+                        };
+                        const len: TypedOperand = .{
+                            .operand = function.nextTemp(),
+                            .type = int,
+                        };
+                        // .address_offset
+                        try new_instructions.append(alloc, .{ .lir = .{ .address_offset = .{
+                            .dst = dst,
+                            .src = fs.instance,
+                            .offset = .{ .constant = .{ .i64 = @intCast(offset) } },
+                        } } });
+                        // .move
+                        try new_instructions.append(alloc, .{ .lir = .{ .move = .{
+                            .dst = len,
+                            .src = .{ .constant = .{ .i64 = @intCast(size) } },
+                        } } });
+                        // .function_call
+                        try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
+                            .dst = null,
+                            .callee = .{ .direct = try alloc.dupe(u8, "memmove") },
+                            .args = try alloc.dupe(TypedOperand, &.{ dst, fs.src, len }),
+                        } } });
+                        continue;
+                    }
                     try new_instructions.append(alloc, .{ .lir = .{
                         .store_offset = .{
                             .dst = fs.instance,
@@ -359,15 +397,16 @@ fn lowerStorageFunction(program: *Program, function: *Function, alloc: std.mem.A
                     const instance = instance_type.instance;
                     const class = &program.classes.items[instance.class_id];
                     const offset = try class.kind.record.resolveOffset(instance, fl.field_index, program, alloc);
-                    try new_instructions.append(alloc, .{ .lir = .{
-                        .load_offset = .{
-                            .dst = fl.dst,
-                            .offset = .{
-                                .constant = .{ .i64 = @intCast(offset) },
-                            },
-                            .src = fl.instance,
-                        },
-                    } });
+                    const field_type = program.type_store.get(fl.dst.type);
+                    const inst: OffsetInst = .{
+                        .dst = fl.dst,
+                        .offset = .{ .constant = .{ .i64 = @intCast(offset) } },
+                        .src = fl.instance,
+                    };
+                    try new_instructions.append(alloc, .{ .lir = if (field_type.isStoredInline(program))
+                        .{ .address_offset = inst }
+                    else
+                        .{ .load_offset = inst } });
                     instruction.deinit(alloc);
                 },
                 .instrinsic_call => |ic| {

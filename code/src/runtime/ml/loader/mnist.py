@@ -6,7 +6,7 @@ def be32(data: array[char], offset: i32) -> int:
         value = value * 256 + int(data[offset + i])
     return value
 
-class MNIST[T]:
+class MNIST[T, N: i32]:
     def __init__(self, image_path: str, label_path: str, batch_size: i32) -> None:
         self.images = File(image_path)
         self.labels = File(label_path)
@@ -32,7 +32,7 @@ class MNIST[T]:
         self.targets: Buffer[T] = Buffer(array_empty(10 * self.batch_size))
 
     # missing `cast` and `onehot` primatives
-    def next(self) -> tuple[Tensor[T], Tensor[T]]:
+    def next(self) -> tuple[Tensor[T, N], Tensor[T, N]]:
         self.images.readinto(self.pixels)
         self.labels.readinto(self.label)
 
@@ -48,7 +48,8 @@ class MNIST[T]:
             targets[row * 10 + i32(self.label[row])] = T(f32(1))
 
         self.position += self.batch_size
-        return Tensor(values, (self.batch_size, 784)),Tensor(targets, (self.batch_size, 10))
+        shape = vec[i32, N]([self.batch_size, 784])
+        return Tensor(values, shape),Tensor(targets, shape.replace(1, 10))
 
     def close(self) -> None:
         self.images.close()

@@ -21,4 +21,4 @@ spill rounds: 0
 
 actual output:
 def f() -> None:
-[!!memory report!!]: allocs=8 frees=8 allocated_bytes=96 freed_bytes=96
+[!!memory report!!]: allocs=8 frees=8 allocated_bytes=108 freed_bytes=108

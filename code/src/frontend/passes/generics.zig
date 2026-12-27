@@ -8,7 +8,7 @@ const ClassId = @import("common").class.ClassId;
 const Operand = @import("common").alloc.Operand;
 const TypedOperand = @import("common").alloc.TypedOperand;
 const Param = @import("common").function.Param;
-const TypeParam = @import("common").function.TypeParam;
+const ComptimeParam = @import("common").function.ComptimeParam;
 const ValueRef = @import("common").function.ValueRef;
 const Function = @import("common").function.Function;
 const Program = @import("common").program.Program;
@@ -33,7 +33,7 @@ pub fn rewrite(program: *Program, alloc: std.mem.Allocator) !void {
         const function = &program.functions.items[function_index];
         // skip generics looking for more generics
         // calls into generics should handle this scenario
-        if (function.type_params.len > 0) continue;
+        if (function.comptime_params.len > 0) continue;
         try rewriteFunction(program, function, &pending, alloc);
         try program.functions.appendSlice(alloc, pending.items);
         pending.clearRetainingCapacity();
@@ -145,7 +145,7 @@ fn specializeCall(
     defer bindings.deinit(alloc);
 
     // early return if we have no generics
-    if (callee.type_params.len == 0) {
+    if (callee.comptime_params.len == 0) {
         return null;
     }
     if (callee.params.len != args.len) {
@@ -153,14 +153,14 @@ fn specializeCall(
     }
 
     if (comptime_args.len != 0) {
-        for (callee.type_params, comptime_args) |param, arg| {
+        for (callee.comptime_params, comptime_args) |param, arg| {
             try bindings.put(param.id, arg);
         }
     }
 
     // populate
     for (callee.params, args) |param, arg| {
-        try program.type_store.unify(param.type, arg.type, &bindings, program, alloc);
+        try program.type_store.unify(param.type, arg.type, &bindings, alloc);
     }
 
     return try specializeWithBindings(callee, program, pending, &bindings, alloc);
@@ -173,10 +173,10 @@ fn specializeWithBindings(
     bindings: *TypeBindings,
     alloc: std.mem.Allocator,
 ) anyerror!?SpecializeCall {
-    if (callee.type_params.len == 0) return null;
+    if (callee.comptime_params.len == 0) return null;
     // skip specialization for generic templates
-    for (callee.type_params) |type_param| {
-        const bound = bindings.get(type_param.id) orelse {
+    for (callee.comptime_params) |comptime_param| {
+        const bound = bindings.get(comptime_param.id) orelse {
             return null;
         };
         if (bound != .type) continue;
@@ -188,7 +188,7 @@ fn specializeWithBindings(
 
     const specialized_func_name = try specializeName(
         callee.name,
-        callee.type_params,
+        callee.comptime_params,
         bindings,
         program.type_store,
         alloc,
@@ -232,7 +232,7 @@ fn specializeOwnedFunctions(template: *const Function, parent_index: usize, prog
     for (program.functions.items) |*child| {
         const parent_id = child.parent_function_id orelse continue;
         if (parent_id != template.id) continue;
-        if (child.type_params.len == 0) continue;
+        if (child.comptime_params.len == 0) continue;
 
         var specialized = (try specializeWithBindings(child, program, pending, bindings, alloc)) orelse return error.BadClosure;
         defer specialized.deinit(alloc);
@@ -295,19 +295,19 @@ fn specializeClass(
     defer bindings.deinit(alloc);
 
     // concrete class doesn't need specialization
-    if (template.kind.record.type_params.len == 0) {
+    if (template.kind.record.comptime_params.len == 0) {
         return template_id;
     }
 
-    if (template.kind.record.type_params.len != comptime_args.len) {
+    if (template.kind.record.comptime_params.len != comptime_args.len) {
         return error.InvalidTypeArgCount;
     }
     // Map[T, U] => T.id -> i32, U.id -> f64
-    for (template.kind.record.type_params, comptime_args) |param, constant| {
+    for (template.kind.record.comptime_params, comptime_args) |param, constant| {
         try bindings.put(param.id, constant);
     }
 
-    const specialized_name = try specializeName(template.name, template.kind.record.type_params, &bindings, program.type_store, alloc);
+    const specialized_name = try specializeName(template.name, template.kind.record.comptime_params, &bindings, program.type_store, alloc);
     defer alloc.free(specialized_name);
     // check if specialization already exists
     for (program.classes.items) |class| {
@@ -330,7 +330,7 @@ fn specializeClass(
 
 fn specializeName(
     base_name: []const u8,
-    type_params: []TypeParam,
+    comptime_params: []ComptimeParam,
     bindings: *TypeBindings,
     type_store: TypeStore,
     alloc: std.mem.Allocator,
@@ -342,12 +342,13 @@ fn specializeName(
     // Box[M, N] => Box__{typeof(M)}_{typeof(N)}
     try out.appendSlice(alloc, "__");
 
-    for (type_params, 0..) |type_param, i| {
+    for (comptime_params, 0..) |comptime_param, i| {
         // append _ between composite generics for better readability
         if (i != 0) try out.appendSlice(alloc, "_");
 
-        const bound = bindings.get(type_param.id) orelse return error.ExpectedBinding;
+        const bound = bindings.get(comptime_param.id) orelse return error.ExpectedBinding;
         if (bound != .type) {
+            try out.print(alloc, "v{s}_{d}", .{ @tagName(bound), bound.toBits() });
             continue;
         }
         const bound_type = type_store.get(bound.type);
@@ -371,7 +372,7 @@ fn findFunctionIn(functions: []const Function, function_name: []const u8, module
 pub fn dropTemplates(program: *Program, alloc: std.mem.Allocator) void {
     var write_index: usize = 0;
     for (program.functions.items, 0..) |*function, read_index| {
-        if (function.type_params.len > 0) {
+        if (function.comptime_params.len > 0) {
             function.deinit(alloc);
             continue;
         }

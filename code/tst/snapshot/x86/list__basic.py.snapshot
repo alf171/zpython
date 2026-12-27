@@ -33,4 +33,4 @@ actual output:
 [1, 2, 0, 4]
 8 8 8 8 8 16 
 [1, 2, 0, 4, 5, 6, 7, 8, 9]
-[!!memory report!!]: allocs=179 frees=179 allocated_bytes=1803 freed_bytes=1803
+[!!memory report!!]: allocs=179 frees=179 allocated_bytes=2099 freed_bytes=2099

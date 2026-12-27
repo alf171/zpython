@@ -38,4 +38,4 @@ True
 False
 True
 False
-[!!memory report!!]: allocs=30 frees=30 allocated_bytes=295 freed_bytes=295
+[!!memory report!!]: allocs=30 frees=30 allocated_bytes=347 freed_bytes=347

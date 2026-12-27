@@ -36,6 +36,12 @@ pub const FunctionCallInst = struct {
     comptime_args: []ConstValue = &.{},
 };
 
+pub const OffsetInst = struct {
+    dst: TypedOperand,
+    src: TypedOperand,
+    offset: ValueRef,
+};
+
 pub const Instruction = union(enum) {
     function_call: FunctionCallInst,
     function_return: struct {
@@ -82,11 +88,9 @@ pub const Instruction = union(enum) {
         else_block: BlockId,
     },
     // dst <- *(src + offset)
-    load_offset: struct {
-        dst: TypedOperand,
-        src: TypedOperand,
-        offset: ValueRef,
-    },
+    load_offset: OffsetInst,
+    // dst <- src + offset
+    address_offset: OffsetInst,
     // *(dst + offset) <- src
     store_offset: struct {
         dst: TypedOperand,
@@ -263,7 +267,7 @@ pub const Instruction = union(enum) {
                     .constant => {},
                 }
             },
-            .load_offset => |*lo| {
+            .load_offset, .address_offset => |*lo| {
                 if (lo.src.operand.equal(old)) lo.src.operand = new;
                 switch (lo.offset) {
                     .top => |*top| {
@@ -335,7 +339,7 @@ pub const Instruction = union(enum) {
             .move => |*mov| {
                 if (mov.dst.operand.equal(old)) mov.dst.operand = new;
             },
-            .load_offset => |*lo| {
+            .load_offset, .address_offset => |*lo| {
                 if (lo.dst.operand.equal(old)) lo.dst.operand = new;
             },
             .select => |*s| {
@@ -371,7 +375,7 @@ pub const Instruction = union(enum) {
             .move => |*m| .{ .top = &m.dst },
             .unaryop => |*uop| .{ .top = &uop.dst },
             .store_offset => null,
-            .load_offset => |*lo| .{ .top = &lo.dst },
+            .load_offset, .address_offset => |*lo| .{ .top = &lo.dst },
             .stack_alloc => |*so| .{ .top = &so.dst },
             .select => |*s| .{ .top = &s.dst },
             .branch => null,
@@ -435,7 +439,7 @@ pub const Instruction = union(enum) {
                 }
                 try res.append(alloc, .{ .top = &so.src });
             },
-            .load_offset => |*lo| {
+            .load_offset, .address_offset => |*lo| {
                 switch (lo.offset) {
                     .top => |*top| {
                         try res.append(alloc, .{ .top = top });
@@ -550,11 +554,7 @@ pub const Instruction = union(enum) {
                 .offset = so.offset,
                 .src = so.src,
             } },
-            .load_offset => |lo| .{ .load_offset = .{
-                .dst = lo.dst,
-                .src = lo.src,
-                .offset = lo.offset,
-            } },
+            .load_offset, .address_offset => self.*,
             .move => |m| .{ .move = .{
                 .dst = m.dst,
                 .src = m.src,

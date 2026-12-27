@@ -139,6 +139,14 @@ fn emitFunction(
                         },
                     }
                 },
+                .address_offset => |ao| {
+                    const dst = try abi.regFor(ao.dst.operand);
+                    const src = try abi.regFor(ao.src.operand);
+                    switch (ao.offset) {
+                        .constant => |c| try out.print(alloc, "\tleaq {d}(%{s}), %{s}\n", .{ try c.valueAsIntImm(), src, dst }),
+                        .top => |top| try out.print(alloc, "\tleaq (%{s}, %{s}), %{s}\n", .{ src, try abi.regFor(top.operand), dst }),
+                    }
+                },
                 .store_offset => |so| {
                     const dst = try abi.regFor(so.dst.operand);
                     const src = try abi.regFor(so.src.operand);

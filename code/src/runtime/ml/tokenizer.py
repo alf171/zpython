@@ -39,6 +39,18 @@ class Tokenizer:
 
     def tokenize(self, text: str) -> list[i32]:
         tokens: list[i32] = []
+        start: int = 0
+        while start < len(text):
+            end = self._next_piece(text, start)
+            piece = text._slice(start, end)
+            ids = self._encode_piece(piece)
+            for i in range(len(ids)):
+                tokens.append(ids[i])
+            start = end
+        return tokens
+
+    def _encode_piece(self, text: str) -> list[i32]:
+        tokens: list[i32] = []
         for i in range(len(text)):
             tokens.append(self.byte_ids[int(text[i])])
 
@@ -69,3 +81,35 @@ class Tokenizer:
             tokens.size -= 1
 
         return tokens
+    
+    # replace with regex
+    def _next_piece(self, text: str, start: int) -> int:
+        i = start
+        n = len(text)
+        c = text._slice(i, i+1)
+
+        # numbers: \p{N}{1,3}
+        if c.isdigit():
+            while i < n and i - start < 3:
+                if not text._slice(i, i+1).isdigit():
+                    return i
+                i += 1
+            return i
+
+        # Optional prefix before a word
+        if not c.isalpha():
+            if c == "\n" or c == "\r":
+                return start + 1
+            if i + 1 >= n:
+                return start + 1
+            if not text._slice(i+1,i+2).isalpha():
+                return start + 1
+            i += 1
+
+        # Consume consecutive letters
+        while i < n:
+            if not text._slice(i, i+1).isalpha():
+                return i
+            i += 1
+
+        return i

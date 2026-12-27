@@ -1,28 +1,37 @@
 running program: (OPTIM=true)
 # depth=1
 root = Json.loads('{"foo": 42}')
-print(atoi(cast(str, root.get("foo", "1"))))
+print(root["foo"].as_int())
 
 # depth=3
 root = Json.loads('{"model": {"vocab": {"a": 64}}}')
-model = cast(dict[str, dict[str, str]], root["model"])
-vocab = model["vocab"]
-print(atoi(vocab["a"]))
+print(root["model"]["vocab"]["a"].as_int())
 
+# nested
+root = Json.loads('{"a": 1, "b": 2, "c": 3}')
+print(root["c"].as_int())
+print(root.as_int_dict())
+
+
+strings = Json.loads('["a b", "ab c", "abc d"]').as_string_list()
+print(strings)
 
 performance report: (ORIGIN=user)
-number of asm lines: 356
-mov count: 301
+number of asm lines: 604
+mov count: 525
 memory load count: 6
-memory store count: 83
+memory store count: 144
 conditional jumps: 0
 unconditional jumps: 1
 comparisons: 0
 returns: 1
-call count: 39
+call count: 63
 spill rounds: 0
 
 actual output:
 42
 64
-[!!memory report!!]: allocs=72 frees=72 allocated_bytes=1057 freed_bytes=1057
+3
+{c: 3, b: 2, a: 1}
+[a b, ab c, abc d]
+[!!memory report!!]: allocs=160 frees=160 allocated_bytes=2330 freed_bytes=2330

@@ -7,7 +7,7 @@ const Function = @import("function.zig").Function;
 const LirFunction = @import("function.zig").LirFunction;
 const FunctionType = @import("function.zig").FunctionType;
 const Param = @import("function.zig").Param;
-const TypeParam = @import("function.zig").TypeParam;
+const ComptimeParam = @import("function.zig").ComptimeParam;
 const TypeStore = @import("types.zig").TypeStore;
 const Operand = @import("alloc.zig").Operand;
 const TypeInfo = @import("types.zig").TypeInfo;
@@ -22,7 +22,7 @@ pub const Program = struct {
     pub fn init(module_id: ModuleId, module_name: []const u8, alloc: std.mem.Allocator) !Program {
         var type_store: TypeStore = .init(alloc);
         const params = try alloc.alloc(Param, 0);
-        const type_params = try alloc.alloc(TypeParam, 0);
+        const type_params = try alloc.alloc(ComptimeParam, 0);
         return .{
             .main = try Function.init(
                 "main",
@@ -108,7 +108,7 @@ pub const Program = struct {
         for (program.functions.items) |*function| {
             if (function.kind != .host) continue;
             // we should consider dropping elsewhere hmm
-            if (function.is_inline) continue;
+            if (function.flags.is_inline) continue;
             try functions.append(alloc, try function.lowerFunction(alloc));
         }
         return .{

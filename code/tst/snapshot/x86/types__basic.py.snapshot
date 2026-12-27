@@ -27,4 +27,4 @@ list[i32]
 list[f32]
 list[i64]
 list[f64]
-[!!memory report!!]: allocs=24 frees=24 allocated_bytes=328 freed_bytes=328
+[!!memory report!!]: allocs=24 frees=24 allocated_bytes=360 freed_bytes=360
