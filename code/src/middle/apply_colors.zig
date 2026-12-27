@@ -17,6 +17,9 @@ pub fn run(program: *Program, colors: *const ColorGraph, abi: anytype, kind: Fun
 }
 
 pub fn runFunction(function: *Function, colors: *const ColorGraph, abi: anytype, kind: FunctionKind, alloc: std.mem.Allocator) !void {
+    // ideally, getUsesPtr wouldnt allocate memory
+    var scratch: std.heap.ArenaAllocator = .init(alloc);
+    defer scratch.deinit();
     if (function.kind != kind) return;
     for (function.blocks.items) |block| {
         for (block.instructions.items) |*instruction| {
@@ -24,8 +27,8 @@ pub fn runFunction(function: *Function, colors: *const ColorGraph, abi: anytype,
             if (define) |def| {
                 try applyColor(def, colors, abi);
             }
-            var uses = try instruction.getUsePtrs(alloc);
-            defer uses.deinit(alloc);
+            const uses = try instruction.getUsePtrs(scratch.allocator());
+            defer _ = scratch.reset(.retain_capacity);
             for (uses.items) |use| {
                 try applyColor(use, colors, abi);
             }

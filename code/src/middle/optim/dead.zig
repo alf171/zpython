@@ -34,6 +34,9 @@ pub fn run(program: *Program, alloc_program: *const AllocProgram, alloc: std.mem
 }
 
 fn runFunction(function: *Function, alloc_program: *const AllocProgram, alloc: std.mem.Allocator) !void {
+    // ideally, getUsesPtr wouldnt allocate memory
+    var scratch: std.heap.ArenaAllocator = .init(alloc);
+    defer scratch.deinit();
     for (function.blocks.items) |*block| {
         const instructions = block.instructions.items;
         var seen: HashMap(SeenIdentity, void) = .init(alloc);
@@ -63,8 +66,8 @@ fn runFunction(function: *Function, alloc_program: *const AllocProgram, alloc: s
                 removed.deinit(alloc);
                 continue;
             }
-            var uses = try instruction.getUsePtrs(alloc);
-            defer uses.deinit(alloc);
+            const uses = try instruction.getUsePtrs(scratch.allocator());
+            defer _ = scratch.reset(.retain_capacity);
 
             // once we define a value, it is longer seen so not a can be optimistically deregistered
             if (defines) |d| _ = seen.remove(seenIdentity(d));
