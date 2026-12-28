@@ -44,6 +44,7 @@ class TensorData[T, N: i32]:
         return res
 
     def broadcast_to[M: i32](self, shape: vec[i32, M]) -> TensorData[T, M]:
+        # assert M >= N
         stride: array[i32, M] = array_empty(M)
         for i in range(M):
             axis = i - (M - N)
@@ -52,8 +53,13 @@ class TensorData[T, N: i32]:
             elif self.shape[axis] == 1 and shape[i] != 1:
                 stride[i] = 0
             else:
+                # assert self.shape[axis] == shape[i]
                 stride[i] = self.stride[axis]
         return TensorData[T, M](self.data, shape, vec[i32, M](stride))
+
+    def reshape[M: i32](self, shape: vec[i32, M]) -> TensorData[T, M]:
+        # assert self.shape.product() == shape.product()
+        return TensorData.from_data(self.data, shape)
 
     def transpose(self) -> TensorData[T, N]:
         axes: array[i32, N] = array_empty(N)

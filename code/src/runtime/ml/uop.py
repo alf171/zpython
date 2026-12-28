@@ -73,6 +73,9 @@ class Uop[T, N: i32]():
     def broadcast_to(self, shape: vec[i32, N]) -> Uop[T, N]:
         return Uop([self], Ops.BROADCAST, shape, 0)
 
+    def reshape[M: i32](self, shape: vec[i32, M]) -> Uop[T, M]:
+        return Uop([self], Ops.RESHAPE, shape, 0)
+
     @staticmethod
     def where[T, N: i32](condition: Uop[bool, N], lhs: Uop[T, N], rhs: Uop[T, N]) -> Uop[T, N]:
         return Uop([condition, lhs, rhs], Ops.WHERE, lhs.shape, 0)

@@ -110,28 +110,13 @@ pub fn makeStringLiteral(bytes: []const u8, type_store: *TypeStore, alloc: std.m
     } };
 }
 
-// pub fn emitResolvedCall(
-//     function: *const Function,
-//     comptime_args: []const ConstValue,
-//     type_store: *TypeStore,
-//     alloc: std.mem.Allocator,
-// ) TypeId {
-//     var bindings: TypeBindings = .init(alloc);
-//     defer bindings.deinit(alloc);
-//
-//     if (comptime_args) |arg| {
-//         _ = arg;
-//         // for (function.type_params, comptime_args) |
-//     }
-// }
-
 pub fn resolveCallReturnType(function: *const Function, args: []const TypedOperand, comptime_args: []const ConstValue, program: *Program, alloc: std.mem.Allocator) !TypeId {
     if (function.kind == .gpu_kernel) return program.type_store.intern(.none, alloc);
     var bindings: TypeBindings = .init(alloc);
     defer bindings.deinit(alloc);
     if (comptime_args.len > 0) {
         if (function.comptime_params.len != comptime_args.len) {
-            return error.InvalidComptimeArgs;
+            return error.ComptimeArgumentCountMismatch;
         }
         for (function.comptime_params, comptime_args) |param, comptime_arg| {
             try bindings.put(param.id, comptime_arg);

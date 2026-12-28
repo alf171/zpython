@@ -34,3 +34,10 @@ class vec[T, N: i32]:
             result *= self.data[i]
         return result
 
+    def __print__(self, end:str="") -> None:
+        print('[', end="")
+        for i in range(N):
+            if i > 0:
+                print(", ", end="")
+            print(self.data[i], end="")
+        print(']', end=end)

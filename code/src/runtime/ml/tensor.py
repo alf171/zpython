@@ -75,6 +75,9 @@ class Tensor[T, N: i32]:
     def broadcast_to(self, shape: vec[i32, N]) -> Tensor[T, N]:
         return Tensor._init(self.uop.broadcast_to(shape))
 
+    def reshape[M: i32](self, shape: vec[i32, M]) -> Tensor[T, M]:
+        return Tensor._init(self.uop.reshape(shape))
+
     def transpose(self) -> Tensor[T, N]:
         return Tensor._init(self.uop.transpose())
 

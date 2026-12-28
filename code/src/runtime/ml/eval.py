@@ -119,6 +119,9 @@ def evaluate_uncached[T, N: i32](node: Uop[T, N]) -> TensorData[T, N]:
     elif node.op == Ops.BROADCAST:
         lhs = evaluate(cast(Uop[T, N], node.src[0]))
         return lhs.broadcast_to(node.shape)
+    elif node.op == Ops.RESHAPE:
+        lhs = evaluate(cast(Uop[T, N], node.src[0]))
+        return lhs.reshape(node.shape)
     elif node.op == Ops.TRANSPOSE:
         lhs = evaluate(cast(Uop[T, N], node.src[0]))
         return lhs.transpose()

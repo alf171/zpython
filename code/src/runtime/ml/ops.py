@@ -42,6 +42,7 @@ class Ops(Enum):
     # 40–49: Views
     BROADCAST = 40
     TRANSPOSE = 41
+    RESHAPE = 42
     # 50–59: Comparisons and selection
     GT = 50
     GE = 51
