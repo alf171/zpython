@@ -327,7 +327,7 @@ pub const Function = struct {
         name: []const u8,
         scope: ScopeId,
         source: LocalId,
-        @"type": TypeInfo,
+        t: TypeInfo,
         type_store: *TypeStore,
         alloc: std.mem.Allocator,
     ) !u32 {
@@ -338,7 +338,8 @@ pub const Function = struct {
         }
         const index: u32 = @intCast(self.captures.items.len);
         const captured_name = try alloc.dupe(u8, name);
-        const captured_type = try type_store.intern(try @"type".clone(alloc), alloc);
+        errdefer alloc.free(captured_name);
+        const captured_type = try type_store.intern(t, alloc);
         try self.captures.append(alloc, .{
             .name = captured_name,
             .scope = scope,
