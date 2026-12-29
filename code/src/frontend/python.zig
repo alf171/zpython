@@ -540,14 +540,17 @@ pub fn parseTypeAnnotation(
                 std.debug.assert(params_elts != null);
                 const input_len: usize = @intCast(c.PyList_Size(params_elts));
                 const elem_types = try alloc.alloc(TypeVarId, input_len);
+                errdefer alloc.free(elem_types);
                 for (0..input_len) |i| {
                     const elt = c.PyList_GetItem(params_elts, @intCast(i));
                     std.debug.assert(elt != null);
                     const elem_type = try parseTypeAnnotation(elt, ir_builder, alloc);
+                    defer elem_type.deinit(alloc);
                     elem_types[i] = try ir_builder.program.type_store.intern(elem_type, alloc);
                 }
 
                 const return_type = try parseTypeAnnotation(return_obj, ir_builder, alloc);
+                defer return_type.deinit(alloc);
                 return .{ .callable = .{
                     .params = elem_types,
                     .returns = try ir_builder.program.type_store.intern(return_type, alloc),
@@ -574,9 +577,7 @@ pub fn parseTypeAnnotation(
                 for (0..@intCast(count)) |i| {
                     const elt = if (elts) |items| c.PyList_GetItem(items, @intCast(i)) else slice_obj;
                     std.debug.assert(elt != null);
-                    const arg = try parseTypeAnnotation(elt, ir_builder, alloc);
-                    defer arg.deinit(alloc);
-                    args[i] = .{ .type = try ir_builder.program.type_store.intern(arg, alloc) };
+                    args[i] = try parseComptimeArg(elt, ir_builder, alloc);
                 }
 
                 return .{ .instance = .{
