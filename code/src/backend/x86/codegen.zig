@@ -267,18 +267,9 @@ fn emitFunction(
                                 }
                             },
                             // FIXME: floor_div is wrong for neg values
-                            .floor_div => {
-                                try out.print(alloc, "\tpushq %rax\n", .{});
-                                try out.print(alloc, "\tmovq %{s}, %rax\n", .{lhs});
-                                try out.print(alloc, "\tcqto\n", .{});
-                                try out.print(alloc, "\tidivq %{s}\n", .{rhs});
-                                // x86 magic :)
-                                try out.print(alloc, "\tmovq %rax, %{s}\n", .{dst});
-                                try out.print(alloc, "\tpopq %rax\n", .{});
-                            },
-                            .mod => {
+                            .floor_div, .mod => {
                                 const scratch = try abi.scratchReg(0, .gp);
-                                // idiv clobbers rax, rdx
+                                // clobbers rax, rdx
                                 try out.print(alloc, "\tpushq %rax\n", .{});
                                 try out.print(alloc, "\tpushq %rdx\n", .{});
                                 // save rhs in case its one of two regs above
@@ -286,7 +277,8 @@ fn emitFunction(
                                 try out.print(alloc, "\tmovq %{s}, %rax\n", .{lhs});
                                 try out.print(alloc, "\tcqto\n", .{});
                                 try out.print(alloc, "\tidivq %{s}\n", .{scratch});
-                                try out.print(alloc, "\tmovq %rdx, %{s}\n", .{scratch});
+                                const result = if (bop == .floor_div) "rax" else "rdx";
+                                try out.print(alloc, "\tmovq %{s}, %{s}\n", .{ result, scratch });
                                 // restore
                                 try out.print(alloc, "\tpopq %rdx\n", .{});
                                 try out.print(alloc, "\tpopq %rax\n", .{});
@@ -692,7 +684,8 @@ fn emitLoadConstant(
             if (u.members.len != 2) return error.Invalid;
             const a = type_store.get(u.members[0]);
             const b = type_store.get(u.members[1]);
-            if (!(a == .instance and b == .none) or (a == .none and b == .instance)) {
+            const payload = if (a == .none) b else if (b == .none) a else return error.InvalidUnion;
+            if (payload != .instance and payload != .callable) {
                 return error.InvalidUnion;
             }
             try out.print(alloc, "\tmovq {d}(%{s}), %{s}\n", .{ offset, src, dst });
