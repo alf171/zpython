@@ -105,18 +105,14 @@ fn rewriteFunction(program: *Program, function: *Function, alloc: std.mem.Alloca
                         },
                         .array => |l| {
                             const element = program.type_store.get(l);
-                            if (element == .char) {
-                                try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
-                                    .dst = null,
-                                    .callee = .{ .direct = try alloc.dupe(u8, "_print__print_string") },
-                                    .args = args,
-                                } } });
-                            } else if (element == .i64 or element == .i32) {
+                            if (element == .i64 or element == .i32) {
                                 try new_instructions.append(alloc, .{ .lir = .{ .function_call = .{
                                     .dst = null,
                                     .callee = .{ .direct = try alloc.dupe(u8, "_print__print_int_array") },
                                     .args = args,
                                 } } });
+                            } else {
+                                return error.UnsupportedPrint;
                             }
                         },
                         .bool => {

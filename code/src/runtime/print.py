@@ -27,22 +27,16 @@ def print_bool(b: bool, end: str = "\n") -> None:
     if len(end) > 0:
         write(1, end, len(end))
 
-# print(b: str) delegates to this method
-def print_string(s: str, end: str = "\n") -> None:
-    write(1, s, len(s))
-    if len(end) > 0:
-        write(1, end, len(end))
-
 # print(a: array[int]) delegates to this method
 def print_int_array(a: array[int], end: str = "\n") -> None:
-    print_string('[', "")
+    print('[', end="")
     for i in range(len(a)):
         d = a[i]
         print_int(d, "")
         # dont print in last case
         if i != len(a) - 1:
-            print_string(', ', "")
-    print_string(']', end)
+            print(', ', end="")
+    print(']', end=end)
 
 # print(f: float) delegates to this method
 def print_float(f: float, end: str = "\n") -> None:
@@ -66,4 +60,4 @@ def print_float(f: float, end: str = "\n") -> None:
         write(1, end, len(end))
 
 def print_none(n: None, end: str = "\n") -> None:
-    print_string("None", end)
+    print("None", end=end)
