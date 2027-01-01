@@ -16,7 +16,7 @@ class list[T]:
         self.data[i] = value
 
     @inline
-    def __len__(self) -> int:
+    def __len__(self) -> i32:
         return self.size
 
     def __mul__(self, count: int) -> list[T]:
