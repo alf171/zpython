@@ -49,6 +49,7 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, type_store: *TypeStore, a
                             try new_instructions.append(alloc, instruction.*);
                         }
                         instruction.deinit(alloc);
+                        instruction.* = .unkown;
                     },
                     .function_call => |fc| {
                         var copies = try alloc.alloc(Copy, fc.args.len);
@@ -97,6 +98,7 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, type_store: *TypeStore, a
                             } });
                         }
                         instruction.deinit(alloc);
+                        instruction.* = .unkown;
                     },
                     else => try new_instructions.append(alloc, instruction.*),
                 },
@@ -113,6 +115,7 @@ pub fn applyFunction(function: *Function, abi: CpuAbi, type_store: *TypeStore, a
                         } },
                     } } });
                     instruction.deinit(alloc);
+                    instruction.* = .unkown;
                 },
                 else => try new_instructions.append(alloc, instruction.*),
             }
